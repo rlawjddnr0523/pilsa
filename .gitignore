@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+.idea/
+.claude/settings.local.json
+.claude/.cc-writes/
