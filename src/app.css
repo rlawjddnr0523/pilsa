@@ -1,0 +1,59 @@
+/* 임시 화면. 글꼴과 테마는 #12에서 정한다. */
+main {
+  max-width: 48rem;
+  margin: 4rem auto;
+  padding: 0 1rem;
+}
+
+.practice {
+  position: relative;
+}
+
+.source {
+  margin: 0;
+  font-family: ui-monospace, monospace;
+  font-size: 1.5rem;
+  line-height: 2.4;
+  white-space: pre-wrap;
+  cursor: text;
+}
+
+.char[data-state='pending'] {
+  color: #8a8a8a;
+}
+
+.char[data-state='correct'] {
+  color: #1f1f1f;
+}
+
+.char[data-state='incorrect'] {
+  color: #d32f2f;
+  background: rgb(211 47 47 / 0.12);
+}
+
+.char[data-cursor] {
+  box-shadow: inset 2px 0 0 #1f6feb;
+}
+
+/* 화면에서 보이지 않지만 포커스와 OS 입력기 조합은 받는다. */
+.hidden-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.result dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.25rem 1rem;
+}
+
+.result dd {
+  margin: 0;
+}

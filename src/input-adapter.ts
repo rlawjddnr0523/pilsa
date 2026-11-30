@@ -1,0 +1,72 @@
+// 입력 어댑터: 숨긴 입력란에 들어오는 브라우저 이벤트를 브라우저와 상관없는 입력(AttemptInput)으로 바꾼다.
+// 브라우저마다 다른 조합 이벤트 순서는 여기서만 다룬다. ADR-0001 참고.
+
+import type { AttemptInput } from './attempt'
+
+/** 입력란에 어댑터를 붙인다. 돌려받은 함수를 부르면 뗀다. */
+export function attachInputAdapter(
+  input: HTMLInputElement,
+  emit: (event: AttemptInput) => void,
+): () => void {
+  let composing = false
+  let composingText = ''
+
+  function onCompositionStart() {
+    composing = true
+    composingText = ''
+  }
+
+  function onCompositionUpdate(event: CompositionEvent) {
+    // Chrome은 확정 직전에 확정 글자로 한 번 더 알린다. 같은 글자면 넘기고, 도깨비불이 풀려
+    // 글자가 바뀌면(한 → 하) 그대로 알린다. 곧바로 같은 글자가 확정되므로 판 상태는 Safari와 같다.
+    if (event.data === composingText) return
+    composingText = event.data
+    emit({ type: 'compose', text: composingText })
+  }
+
+  function onCompositionEnd(event: CompositionEvent) {
+    composing = false
+    composingText = ''
+    if (event.data) emit({ type: 'confirm', text: event.data })
+    input.value = ''
+  }
+
+  function onInput(event: Event) {
+    // 조합 중 글자는 compositionupdate로 알 수 있다.
+    if (composing) return
+    const { inputType, data } = event as InputEvent
+    if (inputType === 'insertText' && data) emit({ type: 'confirm', text: data })
+    // 조합 밖에서 바뀐 글은 이미 알린 글자이거나(Safari는 compositionend 뒤에 확정 글자를 다시 넣는다)
+    // 판과 상관없는 편집이다. 입력란에는 조합 중 글자만 둔다.
+    input.value = ''
+  }
+
+  // 연습용 입력란에서는 붙여넣기를 막는다. 끌어다 놓기와 macOS의 Ctrl+Y(insertFromYank)처럼
+  // paste 이벤트 없이 글을 넣는 길도 함께 막는다.
+  function blockPaste(event: Event) {
+    event.preventDefault()
+  }
+
+  function onBeforeInput(event: Event) {
+    const { inputType } = event as InputEvent
+    if (inputType.startsWith('insertFrom') && inputType !== 'insertFromComposition') {
+      event.preventDefault()
+    }
+  }
+
+  const listeners = [
+    ['paste', blockPaste],
+    ['drop', blockPaste],
+    ['beforeinput', onBeforeInput],
+    ['compositionstart', onCompositionStart],
+    ['compositionupdate', onCompositionUpdate],
+    ['compositionend', onCompositionEnd],
+    ['input', onInput],
+  ] as const
+  for (const [type, listener] of listeners) input.addEventListener(type, listener as EventListener)
+  return () => {
+    for (const [type, listener] of listeners) {
+      input.removeEventListener(type, listener as EventListener)
+    }
+  }
+}
