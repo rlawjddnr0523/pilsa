@@ -18,3 +18,8 @@ Status: 에이전트-준비
 - 확인함: `npm run dev` 빈 페이지, Vitest 샘플 1개와 Playwright(Chromium) 샘플 1개 통과, `main` 브랜치로 git 초기화.
 - 확인 못 함: CI 테스트와 GitHub Pages 배포. 원격 저장소가 없어 push하지 않았다.
 - 남은 일(사람): GitHub 저장소 생성 → Settings → Pages → Source를 "GitHub Actions"로 설정 → `main` push → Actions 실행 결과와 배포 URL 확인.
+
+### 2026-11-30 첫 push
+
+- 저장소: https://github.com/rlawjddnr0523/pilsa (공개)
+- CI의 `test` 잡 통과. `deploy` 잡은 Pages가 설정되지 않은 상태에서 실패.
