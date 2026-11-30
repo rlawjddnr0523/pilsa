@@ -208,3 +208,59 @@ test('떼어 내면 더 이상 입력을 알리지 않는다', () => {
 
   expect(received).toEqual([])
 })
+
+describe('수정자 키로 만든 글자', () => {
+  function insertText(char: string) {
+    fireEvent.input(input, {
+      target: { value: input.value + char },
+      data: char,
+      inputType: 'insertText',
+      isComposing: false,
+    })
+  }
+
+  test.each([
+    { name: 'Option+r', init: { key: '®', altKey: true }, char: '®' },
+    { name: 'AltGr+q', init: { key: '@', ctrlKey: true, altKey: true }, char: '@' },
+  ])('$name 키로 들어온 글자는 버리고 입력란도 비운다', ({ init, char }) => {
+    fireEvent.keyDown(input, init)
+    insertText(char)
+
+    expect(received).toEqual([])
+    expect(input.value).toBe('')
+  })
+
+  test('Option으로 시작한 조합은 확정돼도 버린다', () => {
+    fireEvent.keyDown(input, { key: 'Dead', altKey: true }) // Option+e
+    fireEvent.compositionStart(input, { data: '' })
+    fireEvent.compositionUpdate(input, { data: '´' })
+    fireEvent.keyDown(input, { key: 'e' })
+    fireEvent.compositionUpdate(input, { data: 'é' })
+    fireEvent.compositionEnd(input, { data: 'é' })
+
+    expect(received).toEqual([])
+    expect(input.value).toBe('')
+  })
+
+  test('수정자 키 없이 다시 치면 그 글자는 받는다', () => {
+    fireEvent.keyDown(input, { key: '®', altKey: true })
+    insertText('®')
+    fireEvent.keyDown(input, { key: ' ' })
+    insertText(' ')
+
+    expect(received).toEqual([{ type: 'confirm', text: ' ' }])
+  })
+
+  test('조합 중이던 한글은 Option을 눌러 확정돼도 받는다', () => {
+    const ime = fakeIme(input, 'chrome')
+
+    ime.compose('한')
+    fireEvent.keyDown(input, { key: '®', altKey: true })
+    ime.insertText('®')
+
+    expect(received).toEqual([
+      { type: 'compose', text: '한' },
+      { type: 'confirm', text: '한' },
+    ])
+  })
+})

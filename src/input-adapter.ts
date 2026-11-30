@@ -10,16 +10,26 @@ export function attachInputAdapter(
 ): () => void {
   let composing = false
   let composingText = ''
+  // 마지막 키를 Cmd, Ctrl, Alt와 함께 눌렀는지. 그 키에서 시작된 글자는 판 입력으로 받지 않는다.
+  let modifiedKey = false
+  // 지금 조합이 수정자 키에서 시작됐는지(Option+e 다음 e의 'é'처럼). 그런 조합은 끝까지 버린다.
+  let ignoringComposition = false
+
+  function onKeyDown(event: KeyboardEvent) {
+    // 키 자체는 막지 않고 브라우저에 넘긴다.
+    modifiedKey = event.metaKey || event.ctrlKey || event.altKey
+  }
 
   function onCompositionStart() {
     composing = true
     composingText = ''
+    ignoringComposition = modifiedKey
   }
 
   function onCompositionUpdate(event: CompositionEvent) {
     // Chrome은 확정 직전에 확정 글자로 한 번 더 알린다. 같은 글자면 넘기고, 도깨비불이 풀려
     // 글자가 바뀌면(한 → 하) 그대로 알린다. 곧바로 같은 글자가 확정되므로 판 상태는 Safari와 같다.
-    if (event.data === composingText) return
+    if (ignoringComposition || event.data === composingText) return
     composingText = event.data
     emit({ type: 'compose', text: composingText })
   }
@@ -27,7 +37,8 @@ export function attachInputAdapter(
   function onCompositionEnd(event: CompositionEvent) {
     composing = false
     composingText = ''
-    if (event.data) emit({ type: 'confirm', text: event.data })
+    if (event.data && !ignoringComposition) emit({ type: 'confirm', text: event.data })
+    ignoringComposition = false
     input.value = ''
   }
 
@@ -35,7 +46,7 @@ export function attachInputAdapter(
     // 조합 중 글자는 compositionupdate로 알 수 있다.
     if (composing) return
     const { inputType, data } = event as InputEvent
-    if (inputType === 'insertText' && data) emit({ type: 'confirm', text: data })
+    if (inputType === 'insertText' && data && !modifiedKey) emit({ type: 'confirm', text: data })
     // 조합 밖에서 바뀐 글은 이미 알린 글자이거나(Safari는 compositionend 뒤에 확정 글자를 다시 넣는다)
     // 판과 상관없는 편집이다. 입력란에는 조합 중 글자만 둔다.
     input.value = ''
@@ -57,6 +68,7 @@ export function attachInputAdapter(
   const listeners = [
     ['paste', blockPaste],
     ['drop', blockPaste],
+    ['keydown', onKeyDown],
     ['beforeinput', onBeforeInput],
     ['compositionstart', onCompositionStart],
     ['compositionupdate', onCompositionUpdate],
