@@ -1,4 +1,4 @@
-# typing-practice
+# pilsa
 
 ## 문서 우선 원칙
 
