@@ -7,3 +7,5 @@ playwright-report/
 .idea/
 .claude/settings.local.json
 .claude/.cc-writes/
+.agents/
+.claude/skills
