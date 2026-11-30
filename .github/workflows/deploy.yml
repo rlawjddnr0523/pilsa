@@ -3,13 +3,10 @@ name: 테스트와 배포
 on:
   push:
     branches: [main]
+  pull_request:
 
 permissions:
   contents: read
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   test:
@@ -21,16 +18,22 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
-      - run: npm test
+      - run: npm run check
       - run: npx playwright install --with-deps chromium
-      # E2E의 웹서버가 타입 검사와 빌드를 먼저 돌리므로 dist/는 검사를 마친 결과물이다.
+      # E2E의 웹서버가 빌드하므로 dist/는 E2E를 통과한 결과물이다.
       - run: npm run test:e2e
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name == 'push'
         with:
           path: dist
 
   deploy:
     needs: test
+    if: github.event_name == 'push'
+    # 배포만 차례로 실행한다. PR 검사는 배포를 기다리지 않는다.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       pages: write
