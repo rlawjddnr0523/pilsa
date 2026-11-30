@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { countKeystrokes, toJamo, toSyllable } from './hangul'
+import { canLeadTo, countKeystrokes, toJamo, toSyllable } from './hangul'
 
 describe('toJamo', () => {
   test('음절을 초성, 중성, 종성 자모로 나눈다', () => {
@@ -64,5 +64,27 @@ describe('countKeystrokes', () => {
   test('글의 타수는 글자마다 센 타수의 합이다', () => {
     // 하(2) 늘(3) 공백(1) 괴(3) .(1)
     expect(countKeystrokes('하늘 괴.')).toBe(10)
+  })
+})
+
+describe('canLeadTo', () => {
+  test('이중모음은 첫 모음을 친 단계에서도 이어진다', () => {
+    expect(canLeadTo('고', '과')).toBe(true)
+    expect(canLeadTo('으', '의')).toBe(true)
+    expect(canLeadTo('구', '과')).toBe(false)
+  })
+
+  test('쌍자음은 Shift와 함께 한 키라서 홑자음에서 이어지지 않는다', () => {
+    expect(canLeadTo('ㄱ', '까')).toBe(false)
+    expect(canLeadTo('ㄲ', '까')).toBe(true)
+  })
+
+  test('다음 글자가 한글 음절이 아니면 도깨비불을 보지 않는다', () => {
+    expect(canLeadTo('한', '하', ' ')).toBe(false)
+    expect(canLeadTo('한', '하', '나')).toBe(true)
+  })
+
+  test('조합 중 글자가 없으면 아직 이어질 수 있다', () => {
+    expect(canLeadTo('', '한')).toBe(true)
   })
 })

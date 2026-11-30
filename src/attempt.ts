@@ -1,7 +1,7 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
-import { countKeystrokes } from './hangul'
+import { canLeadTo, countKeystrokes } from './hangul'
 
 /** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
 export type AttemptInput =
@@ -11,6 +11,9 @@ export type AttemptInput =
   | { readonly type: 'confirm'; readonly text: string }
 
 export type CharStatus = 'pending' | 'correct' | 'incorrect'
+
+/** 조합 중 글자의 판정. 중립(neutral)은 아직 목표 글자로 이어질 수 있다는 뜻이다. */
+export type ComposingStatus = 'neutral' | 'incorrect'
 
 export interface AttemptChar {
   /** 원문 글자 */
@@ -23,6 +26,10 @@ export interface AttemptState {
   readonly chars: readonly AttemptChar[]
   /** 다음에 확정될 글자의 위치. 지금까지 친 글자 수와 같다. */
   readonly cursor: number
+  /** OS 입력기가 아직 확정하지 않은 글자. 커서 자리에 그려진다. 없으면 빈 문자열이다. */
+  readonly composingText: string
+  /** 조합 중 글자를 커서 자리의 글자와 그다음 글자에 견준 판정. 조합 중 글자가 없으면 중립이다. */
+  readonly composingStatus: ComposingStatus
   /** 첫 입력 시각(ms). 아직 입력이 없으면 null이다. */
   readonly startedAt: number | null
   /** 마지막 글자가 확정된 시각(ms). 끝나지 않았으면 null이다. */
@@ -37,10 +44,13 @@ export interface AttemptResult {
   readonly accuracy: number
 }
 
+const NOT_COMPOSING = { composingText: '', composingStatus: 'neutral' } as const
+
 export function startAttempt(source: string): AttemptState {
   return {
     chars: Array.from(source, (expected) => ({ expected, status: 'pending' })),
     cursor: 0,
+    ...NOT_COMPOSING,
     startedAt: null,
     finishedAt: null,
   }
@@ -49,7 +59,12 @@ export function startAttempt(source: string): AttemptState {
 export function applyInput(state: AttemptState, event: AttemptInput, at: number): AttemptState {
   if (state.finishedAt !== null) return state
   const startedAt = state.startedAt ?? at
-  if (event.type === 'compose') return { ...state, startedAt }
+  if (event.type === 'compose') {
+    const target = state.chars[state.cursor]?.expected ?? ''
+    const next = state.chars[state.cursor + 1]?.expected
+    const composingStatus = canLeadTo(event.text, target, next) ? 'neutral' : 'incorrect'
+    return { ...state, composingText: event.text, composingStatus, startedAt }
+  }
 
   const chars = [...state.chars]
   let cursor = state.cursor
@@ -59,7 +74,14 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
     chars[cursor] = { ...char, status: typed === char.expected ? 'correct' : 'incorrect' }
     cursor++
   }
-  return { chars, cursor, startedAt, finishedAt: cursor === chars.length ? at : null }
+  return {
+    ...state,
+    ...NOT_COMPOSING,
+    chars,
+    cursor,
+    startedAt,
+    finishedAt: cursor === chars.length ? at : null,
+  }
 }
 
 export function resultOf(state: AttemptState): AttemptResult {

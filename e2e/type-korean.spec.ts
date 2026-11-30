@@ -71,6 +71,40 @@ test('오타는 틀림으로 표시되고 커서는 다음 글자로 넘어간�
   await expect(page.getByRole('region', { name: '결과' })).toHaveCount(0)
 })
 
+test('조합 중 글자는 원문 자리에 밑줄로 그려지고, 확정되면 원문 글자로 돌아간다', async ({ page }) => {
+  const cdp = await startTyping(page)
+  const target = page.locator('.char').first() // 원문 '죽는'의 '죽'
+
+  await setComposition(cdp, 'ㅈ')
+  await expect(target).toHaveText('ㅈ')
+  await expect(target).toHaveAttribute('data-composing', 'neutral')
+  await expect(target).toHaveCSS('text-decoration-line', 'underline')
+
+  await setComposition(cdp, '조') // ㅜ 대신 ㅗ를 쳤다
+  await expect(target).toHaveAttribute('data-composing', 'incorrect')
+  await expect(target).toHaveCSS('text-decoration-color', 'rgb(211, 47, 47)') // 빨간 밑줄
+
+  await setComposition(cdp, 'ㅈ') // 조합 중에 Backspace로 고친다
+  await setComposition(cdp, '주')
+  await setComposition(cdp, '죽')
+  await expect(target).toHaveAttribute('data-composing', 'neutral')
+  await cdp.send('Input.insertText', { text: '죽' })
+  await expect(target).toHaveText('죽')
+  await expect(target).not.toHaveAttribute('data-composing')
+  await expect(target).toHaveAttribute('data-state', 'correct')
+})
+
+test('조합 중 글자를 모두 지우면 밑줄이 사라지고 원문 글자로 돌아간다', async ({ page }) => {
+  const cdp = await startTyping(page)
+  const target = page.locator('.char').first()
+
+  await setComposition(cdp, 'ㅈ')
+  await setComposition(cdp, '')
+
+  await expect(target).toHaveText('죽')
+  await expect(target).not.toHaveAttribute('data-composing')
+})
+
 test('숨긴 입력란에는 조합 중 글자만 남고, 확정되면 비워진다', async ({ page }) => {
   const cdp = await startTyping(page)
   const input = page.getByLabel('연습 입력')

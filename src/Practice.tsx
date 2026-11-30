@@ -31,16 +31,21 @@ export function Practice({ source }: { source: string }) {
   return (
     <div className="practice">
       <p className="source" onClick={() => inputRef.current?.focus()}>
-        {state.chars.map((char, i) => (
-          <span
-            key={i}
-            className="char"
-            data-state={char.status}
-            data-cursor={i === state.cursor ? '' : undefined}
-          >
-            {char.expected}
-          </span>
-        ))}
+        {state.chars.map((char, i) => {
+          // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.
+          const composingHere = i === state.cursor && state.composingText !== ''
+          return (
+            <span
+              key={i}
+              className="char"
+              data-state={char.status}
+              data-cursor={i === state.cursor ? '' : undefined}
+              data-composing={composingHere ? state.composingStatus : undefined}
+            >
+              {composingHere ? state.composingText : char.expected}
+            </span>
+          )
+        })}
       </p>
       {/* OS 입력기가 키 입력과 한글 조합을 받는 숨긴 입력란. 조합 중 글자만 남는다. */}
       <input

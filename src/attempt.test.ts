@@ -37,6 +37,67 @@ describe('글자 확정', () => {
   })
 })
 
+describe('조합 중 글자 판정', () => {
+  /** 원문의 첫 글자를 치는 중에 조합 중 글자가 text일 때의 판 상태 */
+  const composing = (source: string, text: string) => play(source, [compose(text)])
+
+  test('목표 글자로 완성될 수 있으면 중립이다', () => {
+    for (const text of ['ㅎ', '하', '한']) {
+      const state = composing('한', text)
+
+      expect(state.composingText).toBe(text)
+      expect(state.composingStatus).toBe('neutral')
+    }
+  })
+
+  test('목표 글자로 이어질 수 없으면 확정 전에 바로 틀림이다', () => {
+    expect(composing('한', '고').composingStatus).toBe('incorrect')
+  })
+
+  test("다음 글자의 초성이 받침으로 붙은 도깨비불은 중립이다", () => {
+    // '하나'를 치는 중에 ㄴ까지 치면 '한'이 보인다.
+    expect(composing('하나', '한').composingStatus).toBe('neutral')
+  })
+
+  test('받침과 다음 글자의 초성이 겹받침으로 조합된 도깨비불도 중립이다', () => {
+    // '갈비'를 치는 중에 ㅂ까지 치면 ㄹ과 ㅂ이 겹받침 ㄼ로 조합된다.
+    expect(composing('갈비', '갋').composingStatus).toBe('neutral')
+    expect(composing('갈비', '갉').composingStatus).toBe('incorrect')
+  })
+
+  test('다음 글자가 공백이면 받침이 붙은 글자는 도깨비불이 아니라 틀림이다', () => {
+    expect(composing('하 ', '한').composingStatus).toBe('incorrect')
+  })
+
+  test('도깨비불이 풀리면 넘어간 초성을 다음 글자 자리에서 판정한다', () => {
+    // Chrome은 도깨비불이 풀릴 때 확정 직전에 확정 글자를 조합 중 글자로 한 번 더 알린다.
+    const state = play('하나', [compose('한'), compose('하'), confirm('하'), compose('나')])
+
+    expect(statuses(state)).toEqual(['correct', 'pending'])
+    expect(state.composingText).toBe('나')
+    expect(state.composingStatus).toBe('neutral')
+  })
+
+  test('겹받침을 치는 중간 단계는 중립이다', () => {
+    expect(composing('닭', '달').composingStatus).toBe('neutral')
+  })
+
+  test('커서 자리의 글자를 목표로 판정한다', () => {
+    const neutral = play('가나', [confirm('가'), compose('나')])
+    const incorrect = play('가나', [confirm('가'), compose('가')])
+
+    expect(neutral.composingStatus).toBe('neutral')
+    expect(incorrect.composingStatus).toBe('incorrect')
+  })
+
+  test('글자가 확정되면 조합 중 글자가 사라진다', () => {
+    const state = play('한', [compose('고'), confirm('고')])
+
+    expect(state.composingText).toBe('')
+    expect(state.composingStatus).toBe('neutral')
+  })
+})
+
 describe('판 끝내기', () => {
   test('마지막 글자가 확정된 시각에 판이 끝난다', () => {
     const halfway = play('가나', [confirm('가')])
