@@ -10,3 +10,11 @@ Status: 에이전트-준비
 - [ ] Vitest 샘플 테스트와 Playwright(Chromium) 샘플 E2E가 통과한다
 - [ ] main에 push하면 CI에서 테스트가 돌고, 통과하면 GitHub Pages에 배포된다
 - [ ] 저장소가 git으로 초기화되어 있다 (현재는 git 저장소가 아님)
+
+## Comments
+
+### 2026-11-30 구현
+
+- 확인함: `npm run dev` 빈 페이지, Vitest 샘플 1개와 Playwright(Chromium) 샘플 1개 통과, `main` 브랜치로 git 초기화.
+- 확인 못 함: CI 테스트와 GitHub Pages 배포. 원격 저장소가 없어 push하지 않았다.
+- 남은 일(사람): GitHub 저장소 생성 → Settings → Pages → Source를 "GitHub Actions"로 설정 → `main` push → Actions 실행 결과와 배포 URL 확인.

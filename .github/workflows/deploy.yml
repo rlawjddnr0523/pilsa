@@ -25,7 +25,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       # E2E의 웹서버가 타입 검사와 빌드를 먼저 돌리므로 dist/는 검사를 마친 결과물이다.
       - run: npm run test:e2e
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -40,4 +40,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
