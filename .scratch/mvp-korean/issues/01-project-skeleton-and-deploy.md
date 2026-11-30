@@ -23,3 +23,8 @@ Status: 에이전트-준비
 
 - 저장소: https://github.com/rlawjddnr0523/pilsa (공개)
 - CI의 `test` 잡 통과. `deploy` 잡은 Pages가 설정되지 않은 상태에서 실패.
+
+### 2026-11-30 배포 확인
+
+- Pages Source를 GitHub Actions로 설정한 뒤 `test`, `deploy` 잡 모두 성공.
+- https://rlawjddnr0523.github.io/pilsa/ 에서 빈 페이지가 콘솔 에러 없이 열림. 수용 기준 4개 모두 확인.
