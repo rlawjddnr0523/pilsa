@@ -40,7 +40,7 @@
 | # | 이슈 | 담당 | 선행 이슈 | 상태 | 메모 |
 |---|------|------|-----------|------|------|
 | 01 | [프로젝트 골격과 자동 배포](issues/01-project-skeleton-and-deploy.md) | 에이전트 | 없음 | 완료 | |
-| 02 | [내장 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-text.md) | 에이전트 | 01 | 완료 | |
+| 02 | [내장 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-text.md) | 에이전트 | 01 | 완료 | Safari 직접 확인 남음(사용자) |
 | 03 | [조합 중 글자 실시간 판정과 도깨비불](issues/03-live-composition-judgement.md) | 에이전트 | 02 | 작업 가능 | |
 | 04 | [오타 표시, 지우기, 고친 오타](issues/04-typos-and-corrections.md) | 에이전트 | 02 | 작업 가능 | |
 | 05 | [타이머, 일시정지, 실시간 지표](issues/05-timer-and-pause.md) | 에이전트 | 02 | 작업 가능 | |
@@ -51,7 +51,7 @@
 | 10 | [붙여넣은 글로 연습하기](issues/10-paste-and-normalize.md) | 에이전트 | 02 | 작업 가능 | |
 | 11 | [한/영 불일치 안내](issues/11-korean-english-mismatch.md) | 에이전트 | 02, 05 | 선행 대기 | |
 | 12 | [글꼴과 테마](issues/12-font-and-theme.md) | 에이전트 | 02 | 작업 가능 | |
-| 13 | [수정자 키로 만든 글자 받지 않기](issues/13-ignore-modifier-chars.md) | 에이전트 | 02 | 완료 | |
+| 13 | [수정자 키로 만든 글자 받지 않기](issues/13-ignore-modifier-chars.md) | 에이전트 | 02 | 완료 | Safari 직접 확인 남음(사용자) |
 
 ## 이슈 순서
 
