@@ -11,15 +11,12 @@ import { TextList } from './TextList'
 interface Session {
   /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. */
   readonly current: { readonly key: string; readonly source: string }
-  /** 이번 세션에 시작한 내장 글의 id */
+  /** 이번 세션에 입력을 시작한 내장 글의 id */
   readonly playedIds: ReadonlySet<string>
 }
 
 function startBuiltin(text: BuiltinText, playedIds: ReadonlySet<string>): Session {
-  return {
-    current: { key: text.id, source: joinLines(text.source) },
-    playedIds: new Set(playedIds).add(text.id),
-  }
+  return { current: { key: text.id, source: joinLines(text.source) }, playedIds }
 }
 
 /** random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다. */
@@ -37,6 +34,15 @@ export function App({ random = Math.random }: { random?: () => number }) {
     setListOpen(false)
   }
 
+  /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 붙여넣은 글은 세지 않는다. */
+  const markPlayed = () => {
+    setSession((previous) => {
+      const { key } = previous.current
+      if (previous.playedIds.has(key) || !builtinTexts.some((text) => text.id === key)) return previous
+      return { ...previous, playedIds: new Set(previous.playedIds).add(key) }
+    })
+  }
+
   return (
     <main>
       <button type="button" onClick={() => setListOpen((open) => !open)}>
@@ -52,7 +58,11 @@ export function App({ random = Math.random }: { random?: () => number }) {
           onRandom={() => begin(pickRandomText(builtinTexts, session.playedIds, random))}
         />
       )}
-      <Practice key={session.current.key} source={session.current.source} />
+      <Practice
+        key={session.current.key}
+        source={session.current.source}
+        onStart={markPlayed}
+      />
       {pasting && (
         <PasteDialog
           onStart={(pasted) => {

@@ -118,11 +118,24 @@ function useCellWidths(
 }
 
 /** 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다. */
-export function Practice({ source, clock = systemClock }: { source: string; clock?: Clock }) {
+export function Practice({
+  source,
+  clock = systemClock,
+  onStart,
+}: {
+  source: string
+  clock?: Clock
+  /** 판의 첫 유효 입력이 들어온 뒤 불린다. 여러 번 불려도 문제없어야 한다. */
+  onStart?: () => void
+}) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [state, dispatch] = useReducer(reduce, source, (text) => start(text, clock.now()))
   const { attempt, timer, now } = state
   const finished = timer.stoppedAt !== null
+  const started = attempt.startedAt !== null
+  useEffect(() => {
+    if (started) onStart?.()
+  }, [started, onStart])
   const paused = timer.pause !== null && !finished
 
   const sourceRef = useRef<HTMLDivElement>(null)

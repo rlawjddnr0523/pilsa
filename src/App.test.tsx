@@ -54,9 +54,25 @@ test('목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', (
   expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
 })
 
-test('무작위로 다시 고르면 이미 시작한 글은 빠진다', () => {
+function typeFirstChar() {
+  const first = Array.from(builtinTexts[0]!.source)[0]!
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  fireEvent.input(input, { target: { value: first }, data: first, inputType: 'insertText' })
+}
+
+test('화면에 나왔지만 치지 않은 글은 무작위로 다시 나올 수 있다', () => {
   render(<App random={() => 0} />)
   expect(currentSource()).toBe(builtinTexts[0]!.source)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+
+  expect(currentSource()).toBe(builtinTexts[0]!.source)
+})
+
+test('입력을 시작한 글은 무작위에서 빠진다', () => {
+  render(<App random={() => 0} />)
+  typeFirstChar()
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
