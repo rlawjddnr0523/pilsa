@@ -43,6 +43,8 @@ export function Practice({ source }: { source: string }) {
               data-composing={composingHere ? state.composingStatus : undefined}
             >
               {composingHere ? state.composingText : char.expected}
+              {/* 틀린 글자 위에 실제로 친 글자를 작게 그린다. */}
+              {char.status === 'incorrect' && <span className="typed">{char.typed}</span>}
             </span>
           )
         })}
