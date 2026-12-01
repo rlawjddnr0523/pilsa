@@ -117,21 +117,27 @@ describe('판 끝내기', () => {
 })
 
 describe('결과', () => {
-  test('타수는 맞게 친 글자의 두벌식 타수를 첫 입력부터 끝까지 걸린 분으로 나눈 값이다', () => {
-    let state = startAttempt('닭 가')
-    state = applyInput(state, compose('ㄷ'), 5_000) // 첫 입력부터 잰다
-    state = applyInput(state, confirm('닭'), 6_000)
-    state = applyInput(state, confirm(' '), 7_000)
-    state = applyInput(state, confirm('거'), 8_000) // 오타는 타수에 넣지 않는다
+  test('타수는 맞게 친 글자의 두벌식 타수를 실제로 친 시간(분)으로 나눈 값이다', () => {
+    const state = play('닭 가', [confirm('닭'), confirm(' '), confirm('거')]) // 오타는 타수에 넣지 않는다
 
     // 닭(4타) + 공백(1타) = 5타를 3초(0.05분) 동안 쳤다.
-    expect(resultOf(state).keystrokesPerMinute).toBeCloseTo(100)
+    expect(resultOf(state, 3_000).keystrokesPerMinute).toBeCloseTo(100)
+  })
+
+  test('판이 끝나기 전에도 지금까지의 누적 평균 타수를 낸다', () => {
+    const state = play('닭 가', [confirm('닭')])
+
+    expect(resultOf(state, 6_000).keystrokesPerMinute).toBeCloseTo(40)
+  })
+
+  test('실제로 친 시간이 없으면 타수는 0이다', () => {
+    expect(resultOf(startAttempt('가'), 0).keystrokesPerMinute).toBe(0)
   })
 
   test('정확도는 맞은 글자 수를 친 글자 수로 나눈 값이다', () => {
     const state = play('가나다', [confirm('가'), confirm('너')])
 
     // 아직 치지 않은 '다'는 세지 않는다.
-    expect(resultOf(state).accuracy).toBe(0.5)
+    expect(resultOf(state, 1_000).accuracy).toBe(0.5)
   })
 })

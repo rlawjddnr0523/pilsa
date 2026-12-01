@@ -1,0 +1,190 @@
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, expect, test } from 'vitest'
+import type { Clock } from './clock'
+import { Practice } from './Practice'
+
+/** 테스트가 시각을 정하는 시계. advance로 시간을 흘리면 주기 호출도 한 번 일어난다. */
+function manualClock() {
+  let now = 0
+  const listeners = new Set<() => void>()
+  const clock: Clock = {
+    now: () => now,
+    every: (_ms, fn) => {
+      listeners.add(fn)
+      return () => listeners.delete(fn)
+    },
+  }
+  function advance(ms: number) {
+    now += ms
+    act(() => listeners.forEach((fn) => fn()))
+  }
+  return { clock, advance }
+}
+
+afterEach(cleanup)
+
+const SOURCE = '죽는 날까지'
+
+function setup() {
+  const { clock, advance } = manualClock()
+  render(<Practice source={SOURCE} clock={clock} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  /** 조합 없이 글자를 확정해 넣는다. */
+  function type(text: string) {
+    fireEvent.input(input, { target: { value: text }, data: text, inputType: 'insertText' })
+  }
+  return { input, type, advance }
+}
+
+const metric = (name: string) => {
+  const metrics = screen.getByRole('region', { name: '실시간 지표' })
+  const terms = within(metrics).getAllByRole('term')
+  const index = terms.findIndex((term) => term.textContent === name)
+  return within(metrics).getAllByRole('definition')[index]!.textContent
+}
+
+const guide = () => screen.queryByText('클릭하거나 아무 키나 눌러 계속')
+const menu = () => screen.queryByRole('group', { name: '일시정지 메뉴' })
+
+test('페이지를 열면 숨긴 입력란에 포커스된다', () => {
+  const { input } = setup()
+
+  expect(document.activeElement).toBe(input)
+})
+
+test('치는 동안 누적 평균 타수, 정확도, 경과 시간을 보여 준다', () => {
+  const { type, advance } = setup()
+
+  type('죽') // ㅈㅜㄱ 3타
+  advance(1_000)
+  type('은') // 오타
+  advance(2_000)
+
+  expect(metric('타수')).toBe('60') // 3타 ÷ 3초(0.05분)
+  expect(metric('정확도')).toBe('50%')
+  expect(metric('시간')).toBe('0:03')
+})
+
+test('첫 입력 전에는 시간이 흐르지 않는다', () => {
+  const { advance } = setup()
+
+  advance(10_000)
+
+  expect(metric('시간')).toBe('0:00')
+  expect(guide()).toBeNull()
+})
+
+test('5초 동안 입력이 없으면 일시정지되고, 그 5초는 시간에서 빠진다', () => {
+  const { type, advance } = setup()
+
+  type('죽')
+  advance(2_000)
+  type('는')
+  advance(5_000)
+
+  expect(guide()).not.toBeNull()
+  expect(screen.getByRole('paragraph').closest('[data-paused]')).not.toBeNull()
+  expect(metric('시간')).toBe('0:02')
+  expect(menu()).toBeNull()
+})
+
+test('일시정지 중에 아무 키나 누르면 이어 한다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(6_000)
+
+  fireEvent.keyDown(input, { key: 'ㄴ' })
+  type('는')
+  advance(1_000)
+
+  expect(guide()).toBeNull()
+  expect(metric('시간')).toBe('0:01')
+})
+
+test('Esc를 누르면 일시정지하고 메뉴를 연다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(1_000)
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+  advance(30_000)
+
+  expect(guide()).not.toBeNull()
+  const buttons = within(menu()!).getAllByRole('button')
+  expect(buttons.map((button) => button.textContent)).toEqual(['이어 하기', '처음부터 다시', '그만두기'])
+  expect(metric('시간')).toBe('0:01')
+})
+
+test('메뉴의 이어 하기는 메뉴를 닫고 입력란에 포커스를 돌려 이어 한다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  fireEvent.keyDown(input, { key: 'Escape' })
+  fireEvent.blur(input) // 메뉴 단추를 누르면 입력란이 포커스를 잃는다
+
+  fireEvent.click(screen.getByRole('button', { name: '이어 하기' }))
+  advance(2_000)
+
+  expect(menu()).toBeNull()
+  expect(guide()).toBeNull()
+  expect(document.activeElement).toBe(input)
+  expect(metric('시간')).toBe('0:02')
+})
+
+test('메뉴의 처음부터 다시는 같은 글을 새 판으로 시작한다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(3_000)
+  fireEvent.keyDown(input, { key: 'Escape' })
+
+  fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
+
+  expect(menu()).toBeNull()
+  expect(document.querySelectorAll('.char[data-state="pending"]')).toHaveLength(
+    Array.from(SOURCE).length,
+  )
+  expect(metric('시간')).toBe('0:00')
+  expect(document.activeElement).toBe(input)
+})
+
+test('메뉴의 그만두기는 거기까지 친 결과를 보여 준다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(3_000)
+  fireEvent.keyDown(input, { key: 'Escape' })
+
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+  expect(menu()).toBeNull()
+  expect(guide()).toBeNull()
+  expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+})
+
+test('포커스를 잃으면 일시정지되고, 클릭하면 포커스가 돌아오며 이어 한다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(1_000)
+
+  fireEvent.blur(input)
+  advance(20_000)
+  expect(guide()).not.toBeNull()
+  expect(menu()).toBeNull()
+
+  fireEvent.click(document.body)
+  advance(1_000)
+
+  expect(guide()).toBeNull()
+  expect(document.activeElement).toBe(input)
+  expect(metric('시간')).toBe('0:02')
+})
+
+test('포커스를 잃은 뒤 아무 키나 누르면 포커스가 돌아오며 이어 한다', () => {
+  const { input, type } = setup()
+  type('죽')
+  fireEvent.blur(input)
+  input.blur()
+
+  fireEvent.keyDown(document.body, { key: 'a' })
+
+  expect(guide()).toBeNull()
+  expect(document.activeElement).toBe(input)
+})

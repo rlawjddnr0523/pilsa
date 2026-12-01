@@ -68,3 +68,39 @@ main {
 .result dd {
   margin: 0;
 }
+
+/* 치는 동안 작게 보이는 실시간 지표 */
+.live-metrics dl {
+  display: flex;
+  gap: 1rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.875rem;
+  color: #6b6b6b;
+}
+
+.live-metrics dt,
+.live-metrics dd {
+  display: inline;
+  margin: 0 0.25rem 0 0;
+}
+
+/* 일시정지 중에는 원문을 흐리게 하고 그 위에 안내와 메뉴를 띄운다. */
+.practice[data-paused] .source {
+  opacity: 0.3;
+  filter: blur(2px);
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+}
+
+.pause-menu {
+  display: flex;
+  gap: 0.5rem;
+}

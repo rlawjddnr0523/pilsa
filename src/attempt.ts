@@ -84,12 +84,10 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
   }
 }
 
-export function resultOf(state: AttemptState): AttemptResult {
+/** 판의 측정값. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. typingMs는 실제로 친 시간(ms)이다. */
+export function resultOf(state: AttemptState, typingMs: number): AttemptResult {
   const correct = state.chars.filter((char) => char.status === 'correct')
-  const minutes =
-    state.startedAt === null || state.finishedAt === null
-      ? 0
-      : (state.finishedAt - state.startedAt) / 60_000
+  const minutes = typingMs / 60_000
   const keystrokes = countKeystrokes(correct.map((char) => char.expected).join(''))
   return {
     keystrokesPerMinute: minutes > 0 ? keystrokes / minutes : 0,
