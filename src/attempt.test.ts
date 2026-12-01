@@ -116,6 +116,59 @@ describe('판 끝내기', () => {
   })
 })
 
+describe('한/영 불일치', () => {
+  test('판의 첫 입력이 불일치면 판 상태를 바꾸지 않고 안내 신호만 낸다', () => {
+    const start = startAttempt('가나')
+    const state = applyInput(start, confirm('r'), 0)
+
+    expect(state).toEqual({ ...start, scriptMismatch: true })
+  })
+
+  test('무시된 첫 입력 뒤의 맞는 입력이 판을 시작하고 안내를 거둔다', () => {
+    const state = play('가나', [confirm('r'), confirm('가')])
+
+    expect(statuses(state)).toEqual(['correct', 'pending'])
+    expect(state.startedAt).toBe(1000)
+    expect(state.scriptMismatch).toBe(false)
+  })
+
+  test('글 중간 불일치는 오타로 기록되고 안내 신호를 낸다', () => {
+    const state = play('가나다', [confirm('가'), confirm('s')])
+
+    expect(statuses(state)).toEqual(['correct', 'incorrect', 'pending'])
+    expect(state.cursor).toBe(2)
+    expect(state.scriptMismatch).toBe(true)
+  })
+
+  test('라틴 문자 자리에 한글이 들어와도 불일치다', () => {
+    expect(play('ab', [compose('ㅁ')]).scriptMismatch).toBe(true)
+    expect(play('ab', [confirm('a'), confirm('ㅠ')]).scriptMismatch).toBe(true)
+  })
+
+  test('글 중간에 조합 중 글자가 불일치여도 안내 신호를 낸다', () => {
+    const state = play('ab', [confirm('a'), compose('ㅠ')])
+
+    expect(state.composingStatus).toBe('incorrect')
+    expect(state.scriptMismatch).toBe(true)
+  })
+
+  test('공백, 숫자, 문장부호는 불일치로 보지 않는다', () => {
+    for (const [source, typed] of [
+      ['가', ' '],
+      ['가', '1'],
+      ['가', '.'],
+      [' ', 'r'],
+      ['1', 'r'],
+      ['.', 'ㄱ'],
+    ] as const) {
+      const state = play(source, [confirm(typed)])
+
+      expect(state.scriptMismatch).toBe(false)
+      expect(state.cursor).toBe(1)
+    }
+  })
+})
+
 describe('결과', () => {
   test('타수는 맞게 친 글자의 두벌식 타수를 실제로 친 시간(분)으로 나눈 값이다', () => {
     const state = play('닭 가', [confirm('닭'), confirm(' '), confirm('거')]) // 오타는 타수에 넣지 않는다

@@ -206,3 +206,30 @@ test('포커스를 잃은 뒤 아무 키나 누르면 포커스가 돌아오며 
   expect(guide()).toBeNull()
   expect(document.activeElement).toBe(input)
 })
+
+const mismatchGuide = () => screen.queryByText('한/영 전환을 확인하세요')
+
+test('첫 입력이 한/영 불일치면 안내를 띄우고, 입력을 무시하며 타이머도 시작하지 않는다', () => {
+  const { type, advance } = setup()
+
+  type('w')
+  advance(3_000)
+
+  expect(mismatchGuide()).not.toBeNull()
+  expect(metric('시간')).toBe('0:00')
+  expect(metric('정확도')).toBe('0%')
+
+  type('죽')
+
+  expect(mismatchGuide()).toBeNull()
+})
+
+test('글 중간 한/영 불일치는 오타로 세고 안내를 띄운다', () => {
+  const { type } = setup()
+
+  type('죽')
+  type('s')
+
+  expect(mismatchGuide()).not.toBeNull()
+  expect(metric('정확도')).toBe('50%')
+})

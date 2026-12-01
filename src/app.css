@@ -120,3 +120,12 @@ main {
   gap: 0.5rem;
   pointer-events: auto;
 }
+
+/* 한/영 불일치 안내. 원문 아래에 띄워 원문 자리가 흔들리지 않게 한다. */
+.script-mismatch {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  font-size: 0.875rem;
+  color: var(--incorrect);
+}

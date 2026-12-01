@@ -123,6 +123,25 @@ test('숨긴 입력란에는 조합 중 글자만 남고, 확정되면 비워진
   await expect(input).toHaveValue('ㄴ')
 })
 
+test('한글 글의 첫 입력이 영어면 한/영 전환 안내를 띄우고 그 입력은 무시한다', async ({ page }) => {
+  const cdp = await startTyping(page)
+  const guide = page.getByText('한/영 전환을 확인하세요')
+  const first = page.locator('.char').first() // 원문 '죽는'의 '죽'
+  const metrics = page.getByRole('region', { name: '실시간 지표' })
+
+  await page.keyboard.type('w') // 영어 상태에서 ㅈ 자리를 쳤다
+
+  await expect(guide).toBeVisible()
+  await expect(first).toHaveAttribute('data-state', 'pending')
+  await expect(first).toHaveAttribute('data-cursor')
+  await expect(metrics.getByRole('definition').nth(2)).toHaveText('0:00')
+
+  await typeWithIme(cdp, '죽')
+
+  await expect(guide).toHaveCount(0)
+  await expect(first).toHaveAttribute('data-state', 'correct')
+})
+
 test.describe('줄 나눔과 3줄 표시', () => {
   test.use({ viewport: { width: 360, height: 800 } })
 

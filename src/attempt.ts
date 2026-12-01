@@ -2,6 +2,7 @@
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
 import { canLeadTo, countKeystrokes } from './hangul'
+import { isScriptMismatch } from './script'
 
 /** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
 export type AttemptInput =
@@ -34,6 +35,8 @@ export interface AttemptState {
   readonly startedAt: number | null
   /** 마지막 글자가 확정된 시각(ms). 끝나지 않았으면 null이다. */
   readonly finishedAt: number | null
+  /** 마지막 입력이 한/영 불일치였는지. 참이면 "한/영 전환을 확인하세요" 안내를 띄운다. */
+  readonly scriptMismatch: boolean
 }
 
 /** 판 하나의 결과: 판이 끝났을 때의 측정값 묶음. */
@@ -53,17 +56,21 @@ export function startAttempt(source: string): AttemptState {
     ...NOT_COMPOSING,
     startedAt: null,
     finishedAt: null,
+    scriptMismatch: false,
   }
 }
 
 export function applyInput(state: AttemptState, event: AttemptInput, at: number): AttemptState {
   if (state.finishedAt !== null) return state
+  const scriptMismatch = hasScriptMismatch(state, event.text)
+  // 판의 첫 입력이 불일치면 입력을 무시하고 안내만 띄운다. 판은 시작하지 않는다.
+  if (scriptMismatch && state.startedAt === null) return { ...state, scriptMismatch }
   const startedAt = state.startedAt ?? at
   if (event.type === 'compose') {
     const target = state.chars[state.cursor]?.expected ?? ''
     const next = state.chars[state.cursor + 1]?.expected
     const composingStatus = canLeadTo(event.text, target, next) ? 'neutral' : 'incorrect'
-    return { ...state, composingText: event.text, composingStatus, startedAt }
+    return { ...state, composingText: event.text, composingStatus, startedAt, scriptMismatch }
   }
 
   const chars = [...state.chars]
@@ -81,7 +88,16 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
     cursor,
     startedAt,
     finishedAt: cursor === chars.length ? at : null,
+    scriptMismatch,
   }
+}
+
+/** 입력된 글자 가운데 커서 자리부터 대응하는 원문 글자와 문자 체계가 다른 것이 있으면 참이다. */
+function hasScriptMismatch(state: AttemptState, text: string): boolean {
+  return Array.from(text).some((typed, k) => {
+    const expected = state.chars[state.cursor + k]?.expected
+    return expected !== undefined && isScriptMismatch(expected, typed)
+  })
 }
 
 /** 판의 측정값. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. typingMs는 실제로 친 시간(ms)이다. */

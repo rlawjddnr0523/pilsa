@@ -53,7 +53,8 @@ function reduce(state: PracticeState, action: Action): PracticeState {
     case 'input': {
       if (timer.stoppedAt !== null) return { ...state, now }
       const next = applyInput(attempt, action.input, now)
-      const recorded = recordInput(timer, now)
+      // 판 엔진이 무시한 입력(첫 입력의 한/영 불일치)은 타이머를 시작하지 않는다.
+      const recorded = next.startedAt === null ? timer : recordInput(timer, now)
       return {
         attempt: next,
         timer: next.finishedAt === null ? recorded : stop(recorded, now),
@@ -238,6 +239,11 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
         autoCapitalize="off"
         spellCheck={false}
       />
+      {attempt.scriptMismatch && (
+        <div className="script-mismatch" role="alert">
+          한/영 전환을 확인하세요
+        </div>
+      )}
       {paused && (
         <div className="pause">
           <div className="pause-guide" role="status">
