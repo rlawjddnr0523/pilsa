@@ -103,11 +103,20 @@ _Code_: accuracy
 
 **결과**:
 판 하나가 끝나거나 중단됐을 때 만들어지는 측정값 묶음.
-_Code_: AttemptResult, resultOf
+_Code_: AttemptResult, resultOf, ResultContext (결과를 만들 때 판 밖에서 받는 값)
 _Avoid_: 기록, 점수
 
 **부분 결과**:
 완주하지 않고 그만둔 판의 결과.
+_Code_: AttemptResult.completed === false
+
+**자주 틀린 자모**:
+이번 세션 결과들의 오타 쌍을 목표 자모별로 센 것.
+_Code_: frequentJamo, JamoCount
+
+**저장 계층**:
+결과를 세션 밖에 보관하는 곳. MVP에서는 인터페이스만 있다.
+_Code_: ResultStore
 
 **오타 쌍**:
 오타 하나에서 나온 (목표 자모, 실제 자모) 쌍. 초성·중성·종성 자리별로 견주어 틀린 자리마다 하나씩 나오고, 빈 자리는 없음으로 적는다. 지운 오타의 쌍도 남는다. 자주 틀린 자모를 집계하는 단위다.

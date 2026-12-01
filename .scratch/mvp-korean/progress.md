@@ -31,7 +31,7 @@
 ## 요약
 
 - 완료: 5 / 13
-- 지금 진행 중: 07
+- 지금 진행 중: 없음 (05~12 전체 리뷰 대기)
 - 작업 가능: 없음
 - 사용자 대기: 없음
 
@@ -43,14 +43,14 @@
 | 02 | [내장 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-text.md) | 에이전트 | 01 | 완료 | Safari 직접 확인 남음(사용자) |
 | 03 | [조합 중 글자 실시간 판정과 도깨비불](issues/03-live-composition-judgement.md) | 에이전트 | 02 | 완료 | |
 | 04 | [오타 표시, 지우기, 고친 오타](issues/04-typos-and-corrections.md) | 에이전트 | 02 | 완료 | Safari 직접 확인 남음(사용자) |
-| 05 | [타이머, 일시정지, 실시간 지표](issues/05-timer-and-pause.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(532e3fc), 전체 리뷰 대기. 새 코드 이름(pause, typingMs, TimerState)의 GLOSSARY 반영 여부 결정 필요 |
+| 05 | [타이머, 일시정지, 실시간 지표](issues/05-timer-and-pause.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(532e3fc), 전체 리뷰 대기. |
 | 06 | [원문 이어 붙이기와 3줄 표시](issues/06-reflow-and-three-lines.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(cb83a26), 전체 리뷰 대기 |
-| 07 | [결과 화면, 중간 종료, 단축키](issues/07-result-screen-and-shortcuts.md) | 에이전트 | 04, 05 | 작업 중 | |
+| 07 | [결과 화면, 중간 종료, 단축키](issues/07-result-screen-and-shortcuts.md) | 에이전트 | 04, 05 | 리뷰 중 | mvp-korean에 병합(e9c6019). 입력 없이 그만둔 판은 결과를 만들지 않도록 수정 남음 |
 | 08 | [글 목록과 무작위 선택](issues/08-text-list-and-random.md) | 에이전트 | 02 | 리뷰 중 | 친 글 기준 수정까지 mvp-korean에 병합(efc75fc), 전체 리뷰 대기 |
 | 09 | [내장 글 10편 짓기](issues/09-curate-builtin-texts.md) | 에이전트 | 없음 | 리뷰 중 | 근대 문학 발췌 대신 새로 지은 글로 바꿈(사용자 승인). mvp-korean에 커밋, 전체 리뷰 대기 |
 | 10 | [붙여넣은 글로 연습하기](issues/10-paste-and-normalize.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(85f4f73), 전체 리뷰 대기 |
-| 11 | [한/영 불일치 안내](issues/11-korean-english-mismatch.md) | 에이전트 | 02, 05 | 리뷰 중 | mvp-korean에 병합(eb8e31c), 전체 리뷰 대기. 코드 이름 scriptMismatch의 GLOSSARY 반영 여부 결정 필요 |
-| 12 | [글꼴과 테마](issues/12-font-and-theme.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(a535890), 전체 리뷰 대기. OFL.txt 저작권 표기 확인 필요(사용자) |
+| 11 | [한/영 불일치 안내](issues/11-korean-english-mismatch.md) | 에이전트 | 02, 05 | 리뷰 중 | mvp-korean에 병합(eb8e31c), 전체 리뷰 대기. |
+| 12 | [글꼴과 테마](issues/12-font-and-theme.md) | 에이전트 | 02 | 리뷰 중 | mvp-korean에 병합(a535890), 전체 리뷰 대기. |
 | 13 | [수정자 키로 만든 글자 받지 않기](issues/13-ignore-modifier-chars.md) | 에이전트 | 02 | 완료 | Safari 직접 확인 남음(사용자) |
 
 ## 이슈 순서
@@ -73,6 +73,7 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-01 · #07 · 작업 중 → 테스트 중 → 리뷰 중 · 단위 테스트 204개와 E2E 26개 통과, mvp-korean에 병합(e9c6019)
 - 2026-12-01 · #08 · 작업 중 → 테스트 중 → 리뷰 중 · 입력을 시작한 글만 친 글로 센다. 단위 테스트 152개와 E2E 24개 통과, mvp-korean에 병합
 - 2026-12-01 · #09 · 작업 중 → 테스트 중 → 리뷰 중 · 새 글 10편(650~770자) 넣음, 단위 테스트 189개와 E2E 24개 통과, 10편 모두 끝까지 100%로 쳐지는 것 확인. E2E는 고정 원문을 붙여넣어 시작하게 바꿈
 - 2026-12-01 · #09 · 작업 가능 → 작업 중 · 내장 글을 새로 지은 글 10편으로 바꾸기로 정함(spec, GLOSSARY, 이슈 09 수정 승인), 담당 에이전트로
