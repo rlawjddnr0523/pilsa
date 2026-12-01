@@ -48,6 +48,8 @@ function useCellWidths(
       setWidths({ wide: wide!, narrow: narrow!, container: source.clientWidth })
     }
     measure()
+    // 웹폰트가 늦게 로드되면 글자 너비가 달라지므로 로드 뒤에 다시 잰다.
+    void document.fonts?.ready.then(measure)
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
   }, [sourceRef, probeRef])
