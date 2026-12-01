@@ -1,4 +1,3 @@
-/* 임시 화면. 글꼴과 테마는 #12에서 정한다. */
 main {
   max-width: 48rem;
   margin: 4rem auto;
@@ -11,7 +10,7 @@ main {
 
 .source {
   margin: 0;
-  font-family: ui-monospace, monospace;
+  font-family: var(--font-mono);
   font-size: 1.5rem;
   line-height: 2.4;
   white-space: pre-wrap;
@@ -19,31 +18,31 @@ main {
 }
 
 .char[data-state='pending'] {
-  color: #8a8a8a;
+  color: var(--pending);
 }
 
 .char[data-state='correct'] {
-  color: #1f1f1f;
+  color: var(--text);
 }
 
 .char[data-state='incorrect'] {
-  color: #d32f2f;
-  background: rgb(211 47 47 / 0.12);
+  color: var(--incorrect);
+  background: var(--incorrect-background);
 }
 
 /* 조합 중 글자. 아직 목표 글자로 이어질 수 있으면 중립, 이미 어긋났으면 빨간 밑줄이다. */
 .char[data-composing] {
-  color: #1f1f1f;
+  color: var(--text);
   text-decoration: underline 2px;
   text-underline-offset: 0.25em;
 }
 
 .char[data-composing='incorrect'] {
-  text-decoration-color: #d32f2f;
+  text-decoration-color: var(--incorrect);
 }
 
 .char[data-cursor] {
-  box-shadow: inset 2px 0 0 #1f6feb;
+  box-shadow: inset 2px 0 0 var(--cursor);
 }
 
 /* 화면에서 보이지 않지만 포커스와 OS 입력기 조합은 받는다. */
@@ -75,7 +74,7 @@ main {
   gap: 1rem;
   margin: 0 0 0.5rem;
   font-size: 0.875rem;
-  color: #6b6b6b;
+  color: var(--pending);
 }
 
 .live-metrics dt,
@@ -98,9 +97,12 @@ main {
   align-items: center;
   justify-content: center;
   gap: 1rem;
+  /* 안내는 클릭을 가로막지 않는다. 원문을 눌러도 이어 할 수 있다. */
+  pointer-events: none;
 }
 
 .pause-menu {
   display: flex;
   gap: 0.5rem;
+  pointer-events: auto;
 }

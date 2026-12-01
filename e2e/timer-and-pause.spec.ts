@@ -2,14 +2,15 @@ import { expect, test, type Page } from '@playwright/test'
 
 const guideText = '클릭하거나 아무 키나 눌러 계속'
 
-/** 페이지를 열고 글자 하나('죽')를 확정해 넣어 타이머를 시작한다. 시계는 테스트가 돌린다. */
+/** 페이지를 열고 원문의 첫 글자를 확정해 넣어 타이머를 시작한다. 시계는 테스트가 돌린다. */
 async function startTyping(page: Page) {
   await page.clock.install({ time: 0 })
   await page.goto('/')
   await expect(page.getByLabel('연습 입력')).toBeFocused()
+  const first = page.locator('.char').first()
   const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Input.insertText', { text: '죽' })
-  await expect(page.locator('.char').first()).toHaveAttribute('data-state', 'correct')
+  await cdp.send('Input.insertText', { text: (await first.textContent())! })
+  await expect(first).toHaveAttribute('data-state', 'correct')
 }
 
 const metrics = (page: Page) => page.getByRole('region', { name: '실시간 지표' })

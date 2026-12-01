@@ -98,13 +98,15 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
       input.focus()
       dispatch({ type: 'resume', at: clock.now() })
     }
-    // 메뉴 단추는 스스로 처리한다. 그 밖에는 어디를 누르든 입력란으로 돌아와 이어 한다.
+    // 단추나 대화상자처럼 스스로 입력을 받는 곳은 건드리지 않는다.
+    // 그 밖에는 어디를 누르든 입력란으로 돌아와 이어 한다.
     const onKeyDown = (event: KeyboardEvent) => {
+      if (handlesItself(event.target, input)) return
       if (event.key === 'Escape') dispatch({ type: 'escape', at: clock.now() })
-      else if (!isButton(event.target)) focusAndResume()
+      else focusAndResume()
     }
     const onClick = (event: MouseEvent) => {
-      if (!isButton(event.target)) focusAndResume()
+      if (!handlesItself(event.target, input)) focusAndResume()
     }
     const onBlur = () => dispatch({ type: 'pause', reason: 'blur', at: clock.now() })
     const onVisibilityChange = () => {
@@ -188,8 +190,10 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
   )
 }
 
-function isButton(target: EventTarget | null): boolean {
-  return target instanceof Element && target.closest('button') !== null
+/** 숨긴 입력란이 아니면서 스스로 입력을 받는 곳(단추, 다른 입력란, 대화상자)이면 참이다. */
+function handlesItself(target: EventTarget | null, input: HTMLInputElement): boolean {
+  if (target === input || !(target instanceof Element)) return false
+  return target.closest('button, a, input, textarea, select, dialog') !== null
 }
 
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })

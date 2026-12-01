@@ -177,6 +177,24 @@ test('포커스를 잃으면 일시정지되고, 클릭하면 포커스가 돌�
   expect(metric('시간')).toBe('0:02')
 })
 
+test('다른 입력란을 누르거나 그 안에서 키를 눌러도 포커스를 빼앗지 않는다', () => {
+  const { input, type } = setup()
+  type('죽')
+  const other = document.createElement('textarea')
+  document.body.append(other)
+  other.focus()
+  fireEvent.blur(input)
+
+  fireEvent.click(other)
+  fireEvent.keyDown(other, { key: 'a' })
+  fireEvent.keyDown(other, { key: 'Escape' })
+
+  expect(document.activeElement).toBe(other)
+  expect(guide()).not.toBeNull()
+  expect(menu()).toBeNull()
+  other.remove()
+})
+
 test('포커스를 잃은 뒤 아무 키나 누르면 포커스가 돌아오며 이어 한다', () => {
   const { input, type } = setup()
   type('죽')

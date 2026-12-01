@@ -1,0 +1,35 @@
+/* 글꼴과 테마. 어두운 테마가 기본이고, 시스템 설정이 밝은 테마일 때만 밝은 테마로 바꾼다. */
+@font-face {
+  font-family: 'D2Coding';
+  src: url('/fonts/D2Coding.woff') format('woff');
+  font-display: swap;
+}
+
+:root {
+  color-scheme: dark;
+  --font-mono: 'D2Coding', ui-monospace, monospace;
+  --background: #1b1d21;
+  --text: #e6e8eb; /* 맞음, 조합 중(중립) */
+  --pending: #8b949e; /* 아직 안 침 */
+  --incorrect: #ff7b72; /* 틀림, 조합 중(틀림) */
+  --incorrect-background: rgb(255 123 114 / 0.16);
+  --cursor: #58a6ff;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --background: #fafafa;
+    --text: #1f1f1f;
+    --pending: #767676;
+    --incorrect: #d32f2f;
+    --incorrect-background: rgb(211 47 47 / 0.12);
+    --cursor: #1f6feb;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+}
