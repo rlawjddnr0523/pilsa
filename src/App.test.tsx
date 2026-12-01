@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, expect, test } from 'vitest'
 import { App } from './App'
 import { builtinTexts } from './builtin-texts'
+import { toJamo, toSyllable } from './hangul'
 
 afterEach(cleanup)
 
@@ -54,9 +55,25 @@ test('목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', (
   expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
 })
 
-test('무작위로 다시 고르면 이미 시작한 글은 빠진다', () => {
+function typeFirstChar() {
+  const first = Array.from(builtinTexts[0]!.source)[0]!
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  fireEvent.input(input, { target: { value: first }, data: first, inputType: 'insertText' })
+}
+
+test('화면에 나왔지만 치지 않은 글은 무작위로 다시 나올 수 있다', () => {
   render(<App random={() => 0} />)
   expect(currentSource()).toBe(builtinTexts[0]!.source)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+
+  expect(currentSource()).toBe(builtinTexts[0]!.source)
+})
+
+test('입력을 시작한 글은 무작위에서 빠진다', () => {
+  render(<App random={() => 0} />)
+  typeFirstChar()
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
@@ -89,17 +106,23 @@ test('결과 화면의 Enter는 다음 무작위 글을 시작한다', () => {
 
 test('자주 틀린 자모는 이번 세션에 친 판들의 오타 쌍 전체에서 센다', () => {
   render(<App random={() => 0} />)
-  // 첫 판 '죽는 …'에서 '줏'(ㄱ→ㅅ)을 치고 그만둔다.
-  type('줏')
-  fireEvent.keyDown(practiceInput(), { key: 'Escape' })
-  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
-  expect(frequentJamo()).toEqual(['ㄱ 1번'])
+  // 첫 글자의 중성만 바꿔 친다. 오타 쌍은 (원래 중성 → 바꾼 중성) 하나다.
+  const [initial, medial, final] = toJamo(Array.from(builtinTexts[0]!.source)[0]!)
+  expect(medial).toBeDefined() // 첫 글자가 한글 음절이어야 한다
+  const typo = toSyllable([initial!, medial === 'ㅓ' ? 'ㅏ' : 'ㅓ', ...(final ? [final] : [])])
+  const typoAndQuit = () => {
+    type(typo)
+    fireEvent.keyDown(practiceInput(), { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+  }
 
-  // 다음 판 '나 보기가 …'에서 '너'(ㅏ→ㅓ), 공백, '보', '긱'(ㄱ 더 침), '거'(ㅏ→ㅓ)를 치고 그만둔다.
+  typoAndQuit()
+  expect(frequentJamo()).toEqual([`${medial} 1번`])
+
+  // Tab, Enter로 같은 글을 새 판으로 시작해 같은 오타를 내고 그만둔다.
+  fireEvent.keyDown(practiceInput(), { key: 'Tab' })
   fireEvent.keyDown(practiceInput(), { key: 'Enter' })
-  type('너 보긱거')
-  fireEvent.keyDown(practiceInput(), { key: 'Escape' })
-  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+  typoAndQuit()
 
-  expect(frequentJamo()).toEqual(['ㅏ 2번', 'ㄱ 1번'])
+  expect(frequentJamo()).toEqual([`${medial} 2번`])
 })

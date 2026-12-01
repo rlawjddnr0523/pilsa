@@ -135,6 +135,8 @@ interface PracticeProps {
   readonly onEnd?: (result: AttemptResult) => void
   /** 결과 화면에서 Enter를 눌러 다음 무작위 글을 요청했다. */
   readonly onNext?: () => void
+  /** 판의 첫 유효 입력이 들어온 뒤 불린다. 여러 번 불려도 문제없어야 한다. */
+  readonly onStart?: () => void
   readonly clock?: Clock
 }
 
@@ -146,12 +148,17 @@ export function Practice({
   sessionTypoPairs = [],
   onEnd,
   onNext,
+  onStart,
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [state, dispatch] = useReducer(reduce, source, (text) => start(text, clock.now()))
   const { attempt, timer, now } = state
   const finished = timer.stoppedAt !== null
+  const started = attempt.startedAt !== null
+  useEffect(() => {
+    if (started) onStart?.()
+  }, [started, onStart])
   const paused = timer.pause !== null && !finished
   // 키 처리기는 한 번만 붙이므로, 바뀌는 값은 ref로 읽는다.
   const finishedRef = useRef(finished)

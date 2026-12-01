@@ -17,7 +17,7 @@ interface Session {
     readonly textId: string | null
     readonly language: BuiltinText['language']
   }
-  /** 이번 세션에 시작한 내장 글의 id */
+  /** 이번 세션에 입력을 시작한 내장 글의 id */
   readonly playedIds: ReadonlySet<string>
   /** 이번 세션에 끝나거나 그만둔 판의 결과. 메모리에만 둔다(ADR-0002). */
   readonly results: readonly AttemptResult[]
@@ -42,7 +42,6 @@ function startBuiltin(text: BuiltinText, previous: Session): Session {
       textId: text.id,
       language: text.language,
     },
-    playedIds: new Set(previous.playedIds).add(text.id),
     serial,
   }
 }
@@ -64,6 +63,15 @@ export function App({ random = Math.random }: { random?: () => number }) {
     setListOpen(false)
   }
   const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
+
+  /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 붙여넣은 글은 세지 않는다. */
+  const markPlayed = () => {
+    setSession((previous) => {
+      const { textId } = previous.current
+      if (textId === null || previous.playedIds.has(textId)) return previous
+      return { ...previous, playedIds: new Set(previous.playedIds).add(textId) }
+    })
+  }
 
   return (
     <main>
@@ -90,6 +98,7 @@ export function App({ random = Math.random }: { random?: () => number }) {
           setSession((previous) => ({ ...previous, results: [...previous.results, result] }))
         }
         onNext={beginRandom}
+        onStart={markPlayed}
       />
       {pasting && (
         <PasteDialog
