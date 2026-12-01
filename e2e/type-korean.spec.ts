@@ -1,9 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { toJamo, toSyllable } from '../src/hangul'
 import { builtinTexts } from '../src/builtin-texts'
-
-// 원문이 '죽는...'으로 시작하는 임시 내장 글 「서시」를 목록에서 골라 친다.
-const seosi = builtinTexts.find((text) => text.id === 'seosi')!
+import { practiceText, startWithPracticeText } from './practice-text'
 
 function setComposition(cdp: CDPSession, text: string) {
   return cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
@@ -41,23 +39,26 @@ async function typeWithIme(cdp: CDPSession, text: string) {
   }
 }
 
+/** 원문이 '죽는 날까지...'인 판을 시작한다. */
 async function startTyping(page: Page): Promise<CDPSession> {
-  await page.goto('/')
-  await page.getByRole('button', { name: '글 목록' }).click()
-  await page.getByRole('button', { name: seosi.title }).click()
+  await startWithPracticeText(page)
   await page.locator('.source').click()
   await expect(page.getByLabel('연습 입력')).toBeFocused()
   return page.context().newCDPSession(page)
 }
 
-test('내장 글을 한글 입력기로 끝까지 치면 타수와 정확도가 보인다', async ({ page }) => {
-  const cdp = await startTyping(page)
+test('내장 글을 목록에서 골라 한글 입력기로 끝까지 치면 타수와 정확도가 보인다', async ({ page }) => {
+  const text = builtinTexts[0]!
+  await page.goto('/')
+  await page.getByRole('button', { name: '글 목록' }).click()
+  await page.getByRole('button', { name: text.title }).click()
+  await page.locator('.source').click()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  const cdp = await page.context().newCDPSession(page)
 
-  await typeWithIme(cdp, seosi.source)
+  await typeWithIme(cdp, text.source)
 
-  await expect(page.locator('.char[data-state="correct"]')).toHaveCount(
-    Array.from(seosi.source).length,
-  )
+  // 화면에는 3줄만 그려지므로 맞은 글자 수 대신 결과의 정확도로 끝까지 맞게 쳤는지 본다.
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
   const result = page.getByRole('region', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도'])
@@ -177,7 +178,7 @@ test.describe('줄 나눔과 3줄 표시', () => {
     const lines = page.locator('.line')
     const firstLineBefore = (await lines.first().textContent())!
 
-    await typeWithIme(cdp, seosi.source.slice(0, 40))
+    await typeWithIme(cdp, practiceText.slice(0, 40))
 
     await expect(lines).toHaveCount(3)
     await expect(lines.first()).not.toHaveText(firstLineBefore)

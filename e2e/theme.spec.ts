@@ -1,4 +1,4 @@
-import { builtinTexts } from '../src/builtin-texts'
+import { startWithPracticeText } from './practice-text'
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test'
 
 function setComposition(cdp: CDPSession, text: string) {
@@ -7,10 +7,8 @@ function setComposition(cdp: CDPSession, text: string) {
 
 async function open(page: Page, colorScheme: 'dark' | 'light') {
   await page.emulateMedia({ colorScheme })
-  await page.goto('/')
-  // 원문이 '죽는...'으로 시작하는 임시 내장 글 「서시」를 골라 친다.
-  await page.getByRole('button', { name: '글 목록' }).click()
-  await page.getByRole('button', { name: builtinTexts.find((text) => text.id === 'seosi')!.title }).click()
+  // 원문이 '죽는 날까지...'인 판을 시작한다.
+  await startWithPracticeText(page)
   await page.locator('.source').click()
   return page.context().newCDPSession(page)
 }
