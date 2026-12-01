@@ -1,3 +1,4 @@
+import './theme.css'
 import './app.css'
 import { placeholderSource } from './placeholder-source'
 import { Practice } from './Practice'
