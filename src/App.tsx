@@ -1,12 +1,82 @@
+import { useState } from 'react'
 import './theme.css'
 import './app.css'
-import { placeholderSource } from './placeholder-source'
+import { builtinTexts, type BuiltinText } from './builtin-texts'
+import { PasteDialog } from './PasteDialog'
+import { pickRandomText } from './pick-text'
 import { Practice } from './Practice'
+import { TextList } from './TextList'
 
-export function App() {
+interface Session {
+  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. */
+  readonly current: { readonly key: string; readonly source: string }
+  /** 이번 세션에 시작한 내장 글의 id */
+  readonly playedIds: ReadonlySet<string>
+  /** 첫 글 뒤에 판이 새로 시작됐는지. 그때는 입력란에 바로 포커스를 준다. */
+  readonly restarted: boolean
+}
+
+function startBuiltin(
+  text: BuiltinText,
+  playedIds: ReadonlySet<string>,
+  restarted: boolean,
+): Session {
+  return {
+    current: { key: text.id, source: text.source },
+    playedIds: new Set(playedIds).add(text.id),
+    restarted,
+  }
+}
+
+/** random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다. */
+export function App({ random = Math.random }: { random?: () => number }) {
+  const [session, setSession] = useState(() =>
+    startBuiltin(pickRandomText(builtinTexts, new Set(), random), new Set(), false),
+  )
+  const [listOpen, setListOpen] = useState(false)
+  const [pasting, setPasting] = useState(false)
+  // 붙여넣을 때마다 새 판이 되도록 Practice를 새로 세우는 번호
+  const [pasteNo, setPasteNo] = useState(0)
+
+  const begin = (text: BuiltinText) => {
+    setSession((previous) => startBuiltin(text, previous.playedIds, true))
+    setListOpen(false)
+  }
+
   return (
     <main>
-      <Practice source={placeholderSource} />
+      <button type="button" onClick={() => setListOpen((open) => !open)}>
+        글 목록
+      </button>
+      <button type="button" onClick={() => setPasting(true)}>
+        글 붙여넣기
+      </button>
+      {listOpen && (
+        <TextList
+          texts={builtinTexts}
+          onSelect={begin}
+          onRandom={() => begin(pickRandomText(builtinTexts, session.playedIds, random))}
+        />
+      )}
+      <Practice
+        key={session.current.key}
+        source={session.current.source}
+        autoFocus={session.restarted}
+      />
+      {pasting && (
+        <PasteDialog
+          onStart={(pasted) => {
+            setSession((previous) => ({
+              ...previous,
+              current: { key: `paste-${pasteNo}`, source: pasted },
+              restarted: true,
+            }))
+            setPasteNo((n) => n + 1)
+            setPasting(false)
+          }}
+          onClose={() => setPasting(false)}
+        />
+      )}
     </main>
   )
 }
