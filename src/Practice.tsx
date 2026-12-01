@@ -217,6 +217,8 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
                     data-composing={composingHere ? attempt.composingStatus : undefined}
                   >
                     {composingHere ? attempt.composingText : char.expected}
+                    {/* 틀린 글자 위에 실제로 친 글자를 작게 그린다. */}
+                    {char.status === 'incorrect' && <span className="typed">{char.typed}</span>}
                   </span>
                 )
               })}

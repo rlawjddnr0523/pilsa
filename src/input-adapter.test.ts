@@ -148,6 +148,47 @@ describe.each<Browser>(['chrome', 'safari'])('%s 순서', (browser) => {
   })
 })
 
+describe('지우기', () => {
+  test('조합 중이 아닐 때 Backspace는 지우기가 된다', () => {
+    const notCancelled = fireEvent.keyDown(input, { key: 'Backspace' })
+
+    expect(received).toEqual([{ type: 'delete' }])
+    expect(notCancelled).toBe(false)
+  })
+
+  test.each([
+    { name: 'Option+Backspace', init: { key: 'Backspace', altKey: true } },
+    { name: 'Ctrl+Backspace', init: { key: 'Backspace', ctrlKey: true } },
+  ])('$name 키는 단어 지우기가 된다', ({ init }) => {
+    fireEvent.keyDown(input, init)
+
+    expect(received).toEqual([{ type: 'deleteWord' }])
+  })
+
+  test('Cmd+Backspace는 판 입력으로 바꾸지 않고 브라우저에 넘긴다', () => {
+    expect(fireEvent.keyDown(input, { key: 'Backspace', metaKey: true })).toBe(true)
+    expect(received).toEqual([])
+  })
+
+  test.each<Browser>(['chrome', 'safari'])(
+    '%s: 조합 중 Backspace는 OS 입력기에 맡긴다',
+    (browser) => {
+      const ime = fakeIme(input, browser)
+      ime.compose('한')
+      received = []
+
+      // 조합 중 keydown은 isComposing이 켜져 있고, Safari는 keyCode 229로 알린다.
+      const init = browser === 'chrome' ? { isComposing: true } : { keyCode: 229 }
+      const notCancelled = fireEvent.keyDown(input, { key: 'Backspace', ...init })
+      fireEvent.keyDown(input, { key: 'Backspace', altKey: true, ...init })
+      ime.compose('하')
+
+      expect(notCancelled).toBe(true)
+      expect(received).toEqual([{ type: 'compose', text: '하' }])
+    },
+  )
+})
+
 describe('붙여넣기', () => {
   function beforeInput(inputType: string): boolean {
     const event = new InputEvent('beforeinput', {

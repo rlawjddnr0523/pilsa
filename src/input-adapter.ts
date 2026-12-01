@@ -16,8 +16,16 @@ export function attachInputAdapter(
   let ignoringComposition = false
 
   function onKeyDown(event: KeyboardEvent) {
-    // 키 자체는 막지 않고 브라우저에 넘긴다.
     modifiedKey = event.metaKey || event.ctrlKey || event.altKey
+    // 조합 중 Backspace는 OS 입력기가 조합 중 글자를 지운다. Safari는 조합 중 keydown을 keyCode 229로 알린다.
+    const imeHandles = composing || event.isComposing || event.keyCode === 229
+    if (event.key === 'Backspace' && !event.metaKey && !imeHandles) {
+      // 입력란에는 확정된 글자가 없으므로 확정된 글자는 앱이 지운다.
+      // 단어 지우기는 macOS의 Option+Backspace와 Windows의 Ctrl+Backspace다.
+      event.preventDefault()
+      emit({ type: event.altKey || event.ctrlKey ? 'deleteWord' : 'delete' })
+    }
+    // 그 밖의 키는 막지 않고 브라우저에 넘긴다.
   }
 
   function onCompositionStart() {

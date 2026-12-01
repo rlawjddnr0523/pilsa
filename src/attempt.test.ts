@@ -11,6 +11,8 @@ function play(source: string, events: AttemptInput[]): AttemptState {
 
 const confirm = (text: string): AttemptInput => ({ type: 'confirm', text })
 const compose = (text: string): AttemptInput => ({ type: 'compose', text })
+const deleteChar: AttemptInput = { type: 'delete' }
+const deleteWord: AttemptInput = { type: 'deleteWord' }
 
 const statuses = (state: AttemptState) => state.chars.map((char) => char.status)
 
@@ -29,11 +31,126 @@ describe('글자 확정', () => {
     expect(state.cursor).toBe(1)
   })
 
+  test('틀린 글자에는 실제로 친 글자가 남는다', () => {
+    const state = play('가나', [confirm('거'), confirm('나')])
+
+    expect(state.chars.map((char) => char.typed)).toEqual(['거', '나'])
+  })
+
   test('조합 갱신은 글자 상태와 커서를 바꾸지 않는다', () => {
     const state = play('한', [compose('ㅎ'), compose('하'), compose('한')])
 
     expect(statuses(state)).toEqual(['pending'])
     expect(state.cursor).toBe(0)
+  })
+})
+
+describe('지우기', () => {
+  test('직전에 확정된 글자를 지우고 커서를 되돌린다', () => {
+    const state = play('가나다', [confirm('가'), confirm('너'), deleteChar])
+
+    expect(statuses(state)).toEqual(['correct', 'pending', 'pending'])
+    expect(state.chars[1]!.typed).toBeUndefined()
+    expect(state.cursor).toBe(1)
+  })
+
+  test('처음 글자까지 되돌아갈 수 있고, 더 지우면 아무 일도 없다', () => {
+    const state = play('가나다', [confirm('가'), confirm('나'), deleteChar, deleteChar, deleteChar])
+
+    expect(statuses(state)).toEqual(['pending', 'pending', 'pending'])
+    expect(state.cursor).toBe(0)
+  })
+})
+
+describe('단어 지우기', () => {
+  const source = '하늘을 우러러'
+
+  test('원문의 직전 공백 이후를 지운다', () => {
+    const state = play(source, [confirm('하늘을 우러'), deleteWord])
+
+    expect(state.cursor).toBe(4)
+    expect(statuses(state).slice(0, 4)).toEqual(['correct', 'correct', 'correct', 'correct'])
+  })
+
+  test('커서 바로 앞이 공백이면 그 공백과 앞 단어를 함께 지운다', () => {
+    const state = play(source, [confirm('하늘을 '), deleteWord])
+
+    expect(state.cursor).toBe(0)
+  })
+
+  test('단어 경계는 친 글이 아니라 원문에서 찾는다', () => {
+    // 띄어쓰기를 빼먹고 '하늘을우러'를 쳤다. 원문의 공백 뒤인 '우' 자리부터 지운다.
+    const state = play(source, [confirm('하늘을우러'), deleteWord])
+
+    expect(state.cursor).toBe(4)
+    expect(statuses(state).slice(0, 4)).toEqual(['correct', 'correct', 'correct', 'incorrect'])
+  })
+
+  test('지운 범위의 오타를 모두 고친 오타로 센다', () => {
+    const state = play(source, [confirm('하늘을 오라'), deleteWord])
+
+    expect(state.fixedTypoCount).toBe(2)
+  })
+})
+
+describe('고친 오타', () => {
+  test('틀렸다가 지운 글자만 센다', () => {
+    const state = play('가나다라', [
+      confirm('가'),
+      confirm('너'),
+      deleteChar, // 틀린 '너'를 지웠다
+      confirm('나'),
+      deleteChar, // 맞은 글자를 지운 것은 세지 않는다
+      confirm('너'),
+      deleteChar, // 같은 자리에서 또 틀렸다가 지웠다
+      confirm('나'),
+    ])
+
+    expect(state.fixedTypoCount).toBe(2)
+  })
+
+  test('최종적으로 맞게 쳐도 고친 오타는 줄지 않는다', () => {
+    const state = play('가나다', [confirm('거'), deleteChar, confirm('가')])
+
+    expect(statuses(state)).toEqual(['correct', 'pending', 'pending'])
+    expect(state.fixedTypoCount).toBe(1)
+  })
+})
+
+describe('오타 쌍', () => {
+  const pairsOf = (expected: string, typed: string) =>
+    play(`${expected}끝`, [confirm(typed)]).typoPairs
+
+  test('초성, 중성, 종성을 자리별로 견주어 틀린 자리마다 (목표 자모, 실제 자모)를 남긴다', () => {
+    expect(pairsOf('는', '은')).toEqual([{ expectedJamo: 'ㄴ', typedJamo: 'ㅇ' }])
+    expect(pairsOf('닭', '달')).toEqual([{ expectedJamo: 'ㄺ', typedJamo: 'ㄹ' }])
+    expect(pairsOf('가', '너')).toEqual([
+      { expectedJamo: 'ㄱ', typedJamo: 'ㄴ' },
+      { expectedJamo: 'ㅏ', typedJamo: 'ㅓ' },
+    ])
+  })
+
+  test('비어 있는 자리는 빈 문자열로 남긴다', () => {
+    expect(pairsOf('가', '각')).toEqual([{ expectedJamo: '', typedJamo: 'ㄱ' }])
+    expect(pairsOf('각', '가')).toEqual([{ expectedJamo: 'ㄱ', typedJamo: '' }])
+  })
+
+  test('한글 음절이 아닌 글자는 글자 전체를 한 자리로 본다', () => {
+    expect(pairsOf(' ', '가')).toEqual([
+      { expectedJamo: ' ', typedJamo: 'ㄱ' },
+      { expectedJamo: '', typedJamo: 'ㅏ' },
+    ])
+    expect(pairsOf('.', ',')).toEqual([{ expectedJamo: '.', typedJamo: ',' }])
+  })
+
+  test('맞게 친 글자는 남기지 않는다', () => {
+    expect(pairsOf('가', '가')).toEqual([])
+  })
+
+  test('오타를 지워도 오타 쌍은 남는다', () => {
+    const state = play('는다', [confirm('은'), deleteChar, confirm('는')])
+
+    expect(state.typoPairs).toEqual([{ expectedJamo: 'ㄴ', typedJamo: 'ㅇ' }])
   })
 })
 

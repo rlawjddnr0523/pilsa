@@ -1,7 +1,7 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
-import { canLeadTo, countKeystrokes } from './hangul'
+import { canLeadTo, countKeystrokes, toJamo } from './hangul'
 import { isScriptMismatch } from './script'
 
 /** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
@@ -10,6 +10,10 @@ export type AttemptInput =
   | { readonly type: 'compose'; readonly text: string }
   /** 글자가 확정됐다. 한 번에 여러 글자가 확정될 수 있다. */
   | { readonly type: 'confirm'; readonly text: string }
+  /** 조합 중이 아닐 때 직전에 확정된 글자 하나를 지운다. */
+  | { readonly type: 'delete' }
+  /** 조합 중이 아닐 때 원문의 직전 공백 이후를 지운다. 커서 바로 앞이 공백이면 그 공백과 앞 단어를 지운다. */
+  | { readonly type: 'deleteWord' }
 
 export type CharStatus = 'pending' | 'correct' | 'incorrect'
 
@@ -20,6 +24,14 @@ export interface AttemptChar {
   /** 원문 글자 */
   readonly expected: string
   readonly status: CharStatus
+  /** 이 자리에 실제로 확정된 글자. 아직 안 쳤으면 없다. */
+  readonly typed?: string
+}
+
+/** 오타 하나에서 나온 (목표 자모, 실제 자모) 쌍. 비어 있는 자리는 빈 문자열이다. */
+export interface TypoPair {
+  readonly expectedJamo: string
+  readonly typedJamo: string
 }
 
 export interface AttemptState {
@@ -31,6 +43,10 @@ export interface AttemptState {
   readonly composingText: string
   /** 조합 중 글자를 커서 자리의 글자와 그다음 글자에 견준 판정. 조합 중 글자가 없으면 중립이다. */
   readonly composingStatus: ComposingStatus
+  /** 틀렸다가 지운 글자 수. 지운 뒤 맞게 쳐도 줄지 않는다. */
+  readonly fixedTypoCount: number
+  /** 확정된 오타마다 나온 오타 쌍. 오타를 지워도 남는다. */
+  readonly typoPairs: readonly TypoPair[]
   /** 첫 입력 시각(ms). 아직 입력이 없으면 null이다. */
   readonly startedAt: number | null
   /** 마지막 글자가 확정된 시각(ms). 끝나지 않았으면 null이다. */
@@ -49,11 +65,18 @@ export interface AttemptResult {
 
 const NOT_COMPOSING = { composingText: '', composingStatus: 'neutral' } as const
 
+/** 아직 안 친 원문 글자 */
+function pendingChar(expected: string): AttemptChar {
+  return { expected, status: 'pending' }
+}
+
 export function startAttempt(source: string): AttemptState {
   return {
-    chars: Array.from(source, (expected) => ({ expected, status: 'pending' })),
+    chars: Array.from(source, pendingChar),
     cursor: 0,
     ...NOT_COMPOSING,
+    fixedTypoCount: 0,
+    typoPairs: [],
     startedAt: null,
     finishedAt: null,
     scriptMismatch: false,
@@ -62,6 +85,10 @@ export function startAttempt(source: string): AttemptState {
 
 export function applyInput(state: AttemptState, event: AttemptInput, at: number): AttemptState {
   if (state.finishedAt !== null) return state
+  if (event.type === 'delete') return clearMismatch(deleteBack(state, state.cursor - 1))
+  if (event.type === 'deleteWord') {
+    return clearMismatch(deleteBack(state, wordStart(state.chars, state.cursor)))
+  }
   const scriptMismatch = hasScriptMismatch(state, event.text)
   // 판의 첫 입력이 불일치면 입력을 무시하고 안내만 띄운다. 판은 시작하지 않는다.
   if (scriptMismatch && state.startedAt === null) return { ...state, scriptMismatch }
@@ -74,11 +101,14 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
   }
 
   const chars = [...state.chars]
+  const typoPairs = [...state.typoPairs]
   let cursor = state.cursor
   for (const typed of event.text) {
     if (cursor === chars.length) break
     const char = chars[cursor]!
-    chars[cursor] = { ...char, status: typed === char.expected ? 'correct' : 'incorrect' }
+    const correct = typed === char.expected
+    if (!correct) typoPairs.push(...typoPairsOf(char.expected, typed))
+    chars[cursor] = { ...char, status: correct ? 'correct' : 'incorrect', typed }
     cursor++
   }
   return {
@@ -86,10 +116,16 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
     ...NOT_COMPOSING,
     chars,
     cursor,
+    typoPairs,
     startedAt,
     finishedAt: cursor === chars.length ? at : null,
     scriptMismatch,
   }
+}
+
+/** 지우기 뒤에는 한/영 불일치 안내를 내린다. 지우기는 한/영 불일치가 아니다. */
+function clearMismatch(state: AttemptState): AttemptState {
+  return state.scriptMismatch ? { ...state, scriptMismatch: false } : state
 }
 
 /** 입력된 글자 가운데 커서 자리부터 대응하는 원문 글자와 문자 체계가 다른 것이 있으면 참이다. */
@@ -98,6 +134,42 @@ function hasScriptMismatch(state: AttemptState, text: string): boolean {
     const expected = state.chars[state.cursor + k]?.expected
     return expected !== undefined && isScriptMismatch(expected, typed)
   })
+}
+
+/**
+ * 원문 글자와 실제로 친 글자를 초성, 중성, 종성 자리별로 견주어 틀린 자리마다 오타 쌍을 만든다.
+ * 한글 음절이 아닌 글자는 글자 전체를 한 자리로 본다. 한쪽에만 있는 자리는 빈 문자열과 짝짓는다.
+ */
+function typoPairsOf(expected: string, typed: string): TypoPair[] {
+  const expectedJamo = toJamo(expected)
+  const typedJamo = toJamo(typed)
+  const pairs: TypoPair[] = []
+  for (let i = 0; i < Math.max(expectedJamo.length, typedJamo.length); i++) {
+    const pair = { expectedJamo: expectedJamo[i] ?? '', typedJamo: typedJamo[i] ?? '' }
+    if (pair.expectedJamo !== pair.typedJamo) pairs.push(pair)
+  }
+  return pairs
+}
+
+/** 원문에서 end 앞 단어의 첫 위치. 단어 앞의 공백은 건너뛴다. 친 글이 아니라 원문으로 경계를 찾는다. */
+function wordStart(chars: readonly AttemptChar[], end: number): number {
+  let i = end
+  while (i > 0 && chars[i - 1]!.expected === ' ') i--
+  while (i > 0 && chars[i - 1]!.expected !== ' ') i--
+  return i
+}
+
+/** 커서 앞에서 from 자리까지 확정된 글자를 지우고 커서를 from으로 되돌린다. */
+function deleteBack(state: AttemptState, from: number): AttemptState {
+  const start = Math.max(from, 0)
+  if (start >= state.cursor) return state
+  const chars = [...state.chars]
+  let fixedTypoCount = state.fixedTypoCount
+  for (let i = start; i < state.cursor; i++) {
+    if (chars[i]!.status === 'incorrect') fixedTypoCount++
+    chars[i] = pendingChar(chars[i]!.expected)
+  }
+  return { ...state, chars, cursor: start, fixedTypoCount }
 }
 
 /** 판의 측정값. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. typingMs는 실제로 친 시간(ms)이다. */

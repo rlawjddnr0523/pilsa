@@ -76,6 +76,24 @@ test('오타는 틀림으로 표시되고 커서는 다음 글자로 넘어간�
   await expect(page.getByRole('region', { name: '결과' })).toHaveCount(0)
 })
 
+test('틀린 글자 위에 실제로 친 글자가 보이고, Backspace로 지워 다시 칠 수 있다', async ({ page }) => {
+  const cdp = await startTyping(page)
+  const target = page.locator('.char').nth(1) // 원문 '죽는'의 '는'
+
+  await typeWithIme(cdp, '죽은')
+  await expect(target).toHaveAttribute('data-state', 'incorrect')
+  await expect(target.locator('.typed')).toHaveText('은')
+  await expect(target.locator('.typed')).toBeVisible()
+
+  await page.keyboard.press('Backspace')
+  await expect(target).toHaveAttribute('data-state', 'pending')
+  await expect(target).toHaveAttribute('data-cursor')
+  await expect(target.locator('.typed')).toHaveCount(0)
+
+  await typeWithIme(cdp, '는')
+  await expect(target).toHaveAttribute('data-state', 'correct')
+})
+
 test('조합 중 글자는 원문 자리에 밑줄로 그려지고, 확정되면 원문 글자로 돌아간다', async ({ page }) => {
   const cdp = await startTyping(page)
   const target = page.locator('.char').first() // 원문 '죽는'의 '죽'
