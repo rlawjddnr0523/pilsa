@@ -55,7 +55,7 @@ function useCellWidths(
 }
 
 /** 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다. */
-export function Practice({ source }: { source: string }) {
+export function Practice({ source, autoFocus = false }: { source: string; autoFocus?: boolean }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [state, dispatch] = useReducer(reduce, source, startAttempt)
 
@@ -120,6 +120,7 @@ export function Practice({ source }: { source: string }) {
         ref={inputRef}
         className="hidden-input"
         aria-label="연습 입력"
+        autoFocus={autoFocus}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
