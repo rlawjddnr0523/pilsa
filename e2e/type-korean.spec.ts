@@ -1,6 +1,9 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { toJamo, toSyllable } from '../src/hangul'
-import { placeholderSource } from '../src/placeholder-source'
+import { builtinTexts } from '../src/builtin-texts'
+
+// 원문이 '죽는...'으로 시작하는 임시 내장 글 「서시」를 목록에서 골라 친다.
+const seosi = builtinTexts.find((text) => text.id === 'seosi')!
 
 function setComposition(cdp: CDPSession, text: string) {
   return cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
@@ -40,6 +43,8 @@ async function typeWithIme(cdp: CDPSession, text: string) {
 
 async function startTyping(page: Page): Promise<CDPSession> {
   await page.goto('/')
+  await page.getByRole('button', { name: '글 목록' }).click()
+  await page.getByRole('button', { name: seosi.title }).click()
   await page.getByRole('paragraph').click()
   await expect(page.getByLabel('연습 입력')).toBeFocused()
   return page.context().newCDPSession(page)
@@ -48,10 +53,10 @@ async function startTyping(page: Page): Promise<CDPSession> {
 test('내장 글을 한글 입력기로 끝까지 치면 타수와 정확도가 보인다', async ({ page }) => {
   const cdp = await startTyping(page)
 
-  await typeWithIme(cdp, placeholderSource)
+  await typeWithIme(cdp, seosi.source)
 
   await expect(page.locator('.char[data-state="correct"]')).toHaveCount(
-    Array.from(placeholderSource).length,
+    Array.from(seosi.source).length,
   )
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
   const result = page.getByRole('region', { name: '결과' })
