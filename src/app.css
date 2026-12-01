@@ -13,8 +13,22 @@ main {
   font-family: var(--font-mono);
   font-size: 1.5rem;
   line-height: 2.4;
-  white-space: pre-wrap;
+  white-space: pre;
   cursor: text;
+  /* 항상 3줄 높이를 차지해 줄이 올라가도 화면이 흔들리지 않는다. */
+  min-height: calc(3 * 2.4em);
+}
+
+.line {
+  margin: 0;
+}
+
+.probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  font-family: ui-monospace, monospace;
+  font-size: 1.5rem;
 }
 
 .char[data-state='pending'] {

@@ -1,0 +1,63 @@
+// 줄 나눔: 원문을 화면 폭에 맞춰 단어 경계에서 줄로 나누고, 보일 3줄을 고른다. 브라우저를 모르는 순수 함수다.
+
+/** 줄 하나의 범위: 원문 글자 위치 [시작, 끝). */
+export type LineRange = readonly [start: number, end: number]
+
+/** 한 번에 보이는 줄 수 */
+export const VISIBLE_LINE_COUNT = 3
+
+/**
+ * 원문을 단어 경계에서 줄로 나눈다. 단어 뒤의 공백은 그 단어와 같은 줄에 남아, 폭을 넘어도 된다.
+ * 한 단어가 한 줄보다 길면 글자 단위로 끊는다.
+ * @param widthOf 글자 하나의 너비. maxWidth와 같은 단위다.
+ */
+export function breakLines(
+  source: string,
+  maxWidth: number,
+  widthOf: (char: string) => number,
+): LineRange[] {
+  const chars = Array.from(source)
+  const lines: LineRange[] = []
+  let lineStart = 0
+  let lineWidth = 0
+  let i = 0
+  while (i < chars.length) {
+    // 단어(공백 아닌 글자들)와 뒤따르는 공백들을 한 덩어리로 본다.
+    let wordEnd = i
+    let wordWidth = 0
+    while (wordEnd < chars.length && chars[wordEnd] !== ' ') wordWidth += widthOf(chars[wordEnd++]!)
+    let chunkEnd = wordEnd
+    while (chunkEnd < chars.length && chars[chunkEnd] === ' ') chunkEnd++
+
+    if (lineWidth > 0 && lineWidth + wordWidth > maxWidth) {
+      lines.push([lineStart, i])
+      lineStart = i
+      lineWidth = 0
+    }
+    if (wordWidth > maxWidth) {
+      // 한 줄보다 긴 단어: 글자 단위로 끊는다.
+      for (let j = i; j < wordEnd; j++) {
+        const w = widthOf(chars[j]!)
+        if (lineWidth > 0 && lineWidth + w > maxWidth) {
+          lines.push([lineStart, j])
+          lineStart = j
+          lineWidth = 0
+        }
+        lineWidth += w
+      }
+    } else {
+      lineWidth += wordWidth
+    }
+    for (let j = wordEnd; j < chunkEnd; j++) lineWidth += widthOf(chars[j]!)
+    i = chunkEnd
+  }
+  if (chars.length > 0) lines.push([lineStart, chars.length])
+  return lines
+}
+
+/** 보일 줄의 번호들. 커서가 있는 줄이 가운데(둘째 줄)에 오도록 올라가고, 첫 줄 앞으로는 올라가지 않는다. */
+export function visibleLines(cursorLine: number, lineCount: number): number[] {
+  const top = Math.max(0, cursorLine - 1)
+  const bottom = Math.min(lineCount, top + VISIBLE_LINE_COUNT)
+  return Array.from({ length: bottom - top }, (_, k) => top + k)
+}

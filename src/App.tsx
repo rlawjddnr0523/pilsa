@@ -4,6 +4,7 @@ import './app.css'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { PasteDialog } from './PasteDialog'
 import { pickRandomText } from './pick-text'
+import { joinLines } from './reflow'
 import { Practice } from './Practice'
 import { TextList } from './TextList'
 
@@ -22,7 +23,7 @@ function startBuiltin(
   restarted: boolean,
 ): Session {
   return {
-    current: { key: text.id, source: text.source },
+    current: { key: text.id, source: joinLines(text.source) },
     playedIds: new Set(playedIds).add(text.id),
     restarted,
   }
@@ -68,7 +69,7 @@ export function App({ random = Math.random }: { random?: () => number }) {
           onStart={(pasted) => {
             setSession((previous) => ({
               ...previous,
-              current: { key: `paste-${pasteNo}`, source: pasted },
+              current: { key: `paste-${pasteNo}`, source: joinLines(pasted) },
               restarted: true,
             }))
             setPasteNo((n) => n + 1)
