@@ -1,5 +1,13 @@
 import { describe, expect, test } from 'vitest'
-import { applyInput, resultOf, startAttempt, type AttemptInput, type AttemptState } from './attempt'
+import {
+  applyInput,
+  frequentJamo,
+  resultOf,
+  startAttempt,
+  type AttemptInput,
+  type AttemptState,
+  type ResultContext,
+} from './attempt'
 
 /** 원문에서 판을 시작해 입력 이벤트를 차례로 넣는다. 이벤트마다 1초씩 흐른다. */
 function play(source: string, events: AttemptInput[]): AttemptState {
@@ -286,28 +294,101 @@ describe('한/영 불일치', () => {
   })
 })
 
+/** 실제로 친 시간만 정하고 나머지는 아무 값이나 둔 결과 문맥 */
+const at = (typingMs: number): ResultContext => ({
+  textId: 'seosi',
+  language: 'ko',
+  typingMs,
+  endedAt: 10_000,
+})
+
 describe('결과', () => {
   test('타수는 맞게 친 글자의 두벌식 타수를 실제로 친 시간(분)으로 나눈 값이다', () => {
     const state = play('닭 가', [confirm('닭'), confirm(' '), confirm('거')]) // 오타는 타수에 넣지 않는다
 
     // 닭(4타) + 공백(1타) = 5타를 3초(0.05분) 동안 쳤다.
-    expect(resultOf(state, 3_000).keystrokesPerMinute).toBeCloseTo(100)
+    expect(resultOf(state, at(3_000)).keystrokesPerMinute).toBeCloseTo(100)
   })
 
   test('판이 끝나기 전에도 지금까지의 누적 평균 타수를 낸다', () => {
     const state = play('닭 가', [confirm('닭')])
 
-    expect(resultOf(state, 6_000).keystrokesPerMinute).toBeCloseTo(40)
+    expect(resultOf(state, at(6_000)).keystrokesPerMinute).toBeCloseTo(40)
   })
 
   test('실제로 친 시간이 없으면 타수는 0이다', () => {
-    expect(resultOf(startAttempt('가'), 0).keystrokesPerMinute).toBe(0)
+    expect(resultOf(startAttempt('가'), at(0)).keystrokesPerMinute).toBe(0)
   })
 
   test('정확도는 맞은 글자 수를 친 글자 수로 나눈 값이다', () => {
     const state = play('가나다', [confirm('가'), confirm('너')])
 
     // 아직 치지 않은 '다'는 세지 않는다.
-    expect(resultOf(state, 1_000).accuracy).toBe(0.5)
+    expect(resultOf(state, at(1_000)).accuracy).toBe(0.5)
+  })
+
+  test('판을 끝까지 치면 결과 하나에 글, 시각, 측정값, 오타 쌍, 완주 여부가 모두 담긴다', () => {
+    // 이벤트마다 1초씩 흐른다: 0초 '거'(오타), 1초 지우기, 2초 '가', 3초 '나'
+    const state = play('가나', [confirm('거'), deleteChar, confirm('가'), confirm('나')])
+
+    expect(resultOf(state, { textId: 'seosi', language: 'ko', typingMs: 3_000, endedAt: 3_000 })).toEqual({
+      textId: 'seosi',
+      language: 'ko',
+      startedAt: 0,
+      endedAt: 3_000,
+      typingMs: 3_000,
+      keystrokesPerMinute: 80, // 가(2타) + 나(2타) = 4타 ÷ 0.05분
+      accuracy: 1,
+      fixedTypoCount: 1,
+      typoPairs: [{ expectedJamo: 'ㅏ', typedJamo: 'ㅓ' }],
+      completed: true,
+    })
+  })
+
+  test('중간에 그만둔 판은 부분 결과다', () => {
+    const state = play('가나', [confirm('가')])
+
+    const result = resultOf(state, { textId: null, language: 'ko', typingMs: 1_000, endedAt: 5_000 })
+
+    expect(result.completed).toBe(false)
+    expect(result.endedAt).toBe(5_000)
+    expect(result.textId).toBeNull()
+  })
+
+  test('결과는 JSON으로 옮겨도 그대로다', () => {
+    const state = play('가나', [confirm('거'), confirm('나')])
+    const result = resultOf(state, at(2_000))
+
+    expect(JSON.parse(JSON.stringify(result))).toEqual(result)
+  })
+})
+
+describe('자주 틀린 자모', () => {
+  test('오타 쌍을 목표 자모별로 세어 많이 틀린 순서로 돌려준다', () => {
+    const pairs = [
+      { expectedJamo: 'ㅏ', typedJamo: 'ㅓ' },
+      { expectedJamo: 'ㄴ', typedJamo: 'ㅇ' },
+      { expectedJamo: 'ㄴ', typedJamo: 'ㄹ' },
+    ]
+
+    expect(frequentJamo(pairs, 5)).toEqual([
+      { jamo: 'ㄴ', count: 2 },
+      { jamo: 'ㅏ', count: 1 },
+    ])
+  })
+
+  test('많이 틀린 몇 개만 돌려주고, 같은 횟수면 먼저 틀린 자모가 앞선다', () => {
+    const pairs = ['ㄷ', 'ㄱ', 'ㄴ', 'ㄱ'].map((expectedJamo) => ({ expectedJamo, typedJamo: 'ㅇ' }))
+
+    expect(frequentJamo(pairs, 2)).toEqual([
+      { jamo: 'ㄱ', count: 2 },
+      { jamo: 'ㄷ', count: 1 },
+    ])
+  })
+
+  test('목표 자모가 없는 자리(더 친 받침)는 세지 않는다', () => {
+    const pairs = [{ expectedJamo: '', typedJamo: 'ㄴ' }]
+
+    expect(frequentJamo(pairs, 5)).toEqual([])
   })
 })

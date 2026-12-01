@@ -1,6 +1,7 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
+import type { BuiltinText } from './builtin-texts'
 import { canLeadTo, countKeystrokes, toJamo } from './hangul'
 import { isScriptMismatch } from './script'
 
@@ -55,12 +56,44 @@ export interface AttemptState {
   readonly scriptMismatch: boolean
 }
 
-/** 판 하나의 결과: 판이 끝났을 때의 측정값 묶음. */
+/**
+ * 판 하나의 결과: 판이 끝나거나 그만뒀을 때의 측정값 묶음. 나중에 저장할 수 있도록 직렬화 가능한 값만 담는다.
+ * ADR-0002 참고.
+ */
 export interface AttemptResult {
+  /** 내장 글의 id. 붙여넣은 글은 null이다. */
+  readonly textId: string | null
+  readonly language: BuiltinText['language']
+  /** 첫 입력 시각(ms). 입력 없이 그만뒀으면 null이다. */
+  readonly startedAt: number | null
+  /** 판이 끝나거나 그만둔 시각(ms) */
+  readonly endedAt: number
+  /** 실제로 친 시간(ms) */
+  readonly typingMs: number
   /** 두벌식 기준으로 맞게 친 글자의 분당 타수 */
   readonly keystrokesPerMinute: number
   /** 친 글자 가운데 맞은 글자의 비율(0~1) */
   readonly accuracy: number
+  readonly fixedTypoCount: number
+  readonly typoPairs: readonly TypoPair[]
+  /** 원문을 끝까지 쳤는지. 거짓이면 부분 결과다. */
+  readonly completed: boolean
+}
+
+/** 판 상태 밖에서 정해지는 결과의 값: 어떤 글을 쳤는지와 시각 */
+export interface ResultContext {
+  readonly textId: string | null
+  readonly language: BuiltinText['language']
+  /** 실제로 친 시간(ms). 타이머가 잰다. */
+  readonly typingMs: number
+  /** 판이 끝나거나 그만둔 시각(ms) */
+  readonly endedAt: number
+}
+
+/** 자주 틀린 자모 하나와 틀린 횟수 */
+export interface JamoCount {
+  readonly jamo: string
+  readonly count: number
 }
 
 const NOT_COMPOSING = { composingText: '', composingStatus: 'neutral' } as const
@@ -172,13 +205,35 @@ function deleteBack(state: AttemptState, from: number): AttemptState {
   return { ...state, chars, cursor: start, fixedTypoCount }
 }
 
-/** 판의 측정값. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. typingMs는 실제로 친 시간(ms)이다. */
-export function resultOf(state: AttemptState, typingMs: number): AttemptResult {
+/** 판의 결과. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. */
+export function resultOf(state: AttemptState, context: ResultContext): AttemptResult {
   const correct = state.chars.filter((char) => char.status === 'correct')
-  const minutes = typingMs / 60_000
+  const minutes = context.typingMs / 60_000
   const keystrokes = countKeystrokes(correct.map((char) => char.expected).join(''))
   return {
+    textId: context.textId,
+    language: context.language,
+    startedAt: state.startedAt,
+    endedAt: context.endedAt,
+    typingMs: context.typingMs,
     keystrokesPerMinute: minutes > 0 ? keystrokes / minutes : 0,
     accuracy: state.cursor > 0 ? correct.length / state.cursor : 0,
+    fixedTypoCount: state.fixedTypoCount,
+    typoPairs: state.typoPairs,
+    completed: state.finishedAt !== null,
   }
+}
+
+/**
+ * 오타 쌍을 목표 자모별로 세어 많이 틀린 자모부터 limit개를 돌려준다. 같은 횟수면 먼저 틀린 자모가 앞선다.
+ * 목표 자모가 없는 쌍(원문에 없는 자모를 더 친 것)은 세지 않는다.
+ */
+export function frequentJamo(pairs: readonly TypoPair[], limit: number): JamoCount[] {
+  const counts = new Map<string, number>()
+  for (const { expectedJamo } of pairs) {
+    if (expectedJamo !== '') counts.set(expectedJamo, (counts.get(expectedJamo) ?? 0) + 1)
+  }
+  return Array.from(counts, ([jamo, count]) => ({ jamo, count }))
+    .sort((a, b) => b.count - a.count)
+    .slice(0, limit)
 }

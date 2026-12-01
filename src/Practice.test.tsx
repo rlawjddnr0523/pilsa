@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
+import type { AttemptResult } from './attempt'
 import type { Clock } from './clock'
 import { Practice } from './Practice'
 
@@ -232,4 +233,117 @@ test('글 중간 한/영 불일치는 오타로 세고 안내를 띄운다', () 
 
   expect(mismatchGuide()).not.toBeNull()
   expect(metric('정확도')).toBe('50%')
+})
+
+const resultRegion = () => screen.queryByRole('region', { name: '결과' })
+
+/** 결과 화면에서 이름이 name인 값 */
+const resultValue = (name: string) => {
+  const region = resultRegion()!
+  const terms = within(region).getAllByRole('term')
+  const index = terms.findIndex((term) => term.textContent === name)
+  return within(region).getAllByRole('definition')[index]!.textContent
+}
+
+const countByState = (state: string) =>
+  document.querySelectorAll(`.char[data-state="${state}"]`).length
+
+test('끝까지 치면 결과 화면에 타수, 정확도, 고친 오타 수, 실제로 친 시간이 보인다', () => {
+  const { input, type, advance } = setup()
+
+  type('줔')
+  fireEvent.keyDown(input, { key: 'Backspace' })
+  type('죽는 날까')
+  advance(2_000)
+  type('지')
+
+  expect(resultValue('타수')).toBe('420') // 죽는 날까지 = 14타를 2초(1/30분) 동안 쳤다
+  expect(resultValue('정확도')).toBe('100%')
+  expect(resultValue('고친 오타')).toBe('1')
+  expect(resultValue('시간')).toBe('0:02')
+  expect(screen.queryByText('부분 결과')).toBeNull()
+})
+
+test('그만두면 부분 결과임을 표시한다', () => {
+  const { input, type } = setup()
+  type('죽')
+  fireEvent.keyDown(input, { key: 'Escape' })
+
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+  expect(within(resultRegion()!).getByText('부분 결과')).toBeDefined()
+})
+
+test('판이 끝나면 결과를 한 번 알린다', () => {
+  const { clock } = manualClock()
+  const ended: AttemptResult[] = []
+  render(
+    <Practice
+      source="가"
+      textId="seosi"
+      language="ko"
+      clock={clock}
+      onEnd={(result) => ended.push(result)}
+    />,
+  )
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+  fireEvent.input(input, { target: { value: '가' }, data: '가', inputType: 'insertText' })
+
+  expect(ended).toHaveLength(1)
+  expect(ended[0]).toMatchObject({ textId: 'seosi', language: 'ko', completed: true, accuracy: 1 })
+})
+
+test('Tab만 누르면 아무 일도 일어나지 않고, 이어서 Enter를 누르면 처음부터 다시 한다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(1_000)
+
+  const notPrevented = fireEvent.keyDown(input, { key: 'Tab' })
+
+  expect(notPrevented).toBe(false) // 포커스가 옮겨 가지 않도록 기본 동작을 막는다
+  expect(countByState('correct')).toBe(1)
+  expect(metric('시간')).toBe('0:01')
+
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(countByState('pending')).toBe(Array.from(SOURCE).length)
+  expect(metric('시간')).toBe('0:00')
+})
+
+test('Tab과 Enter 사이에 다른 키를 누르면 처음부터 다시 하지 않는다', () => {
+  const { input, type } = setup()
+  type('죽')
+
+  fireEvent.keyDown(input, { key: 'Tab' })
+  fireEvent.keyDown(input, { key: 'a' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(countByState('correct')).toBe(1)
+})
+
+test('결과 화면에서 Tab 다음 Enter는 같은 글을 처음부터 다시 한다', () => {
+  const { input, type } = setup()
+  type(SOURCE)
+
+  fireEvent.keyDown(input, { key: 'Tab' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(resultRegion()).toBeNull()
+  expect(countByState('pending')).toBe(Array.from(SOURCE).length)
+})
+
+test('결과 화면의 Enter는 다음 글을 요청한다', () => {
+  const { clock } = manualClock()
+  let next = 0
+  render(<Practice source="가" clock={clock} onNext={() => next++} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+  fireEvent.keyDown(input, { key: 'Enter' })
+  expect(next).toBe(0) // 치는 동안의 Enter는 다음 글이 아니다
+
+  fireEvent.input(input, { target: { value: '가' }, data: '가', inputType: 'insertText' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(next).toBe(1)
 })

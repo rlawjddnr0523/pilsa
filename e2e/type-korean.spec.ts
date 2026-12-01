@@ -60,7 +60,7 @@ test('내장 글을 한글 입력기로 끝까지 치면 타수와 정확도가 
   )
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
   const result = page.getByRole('region', { name: '결과' })
-  await expect(result.getByRole('term')).toHaveText(['타수', '정확도'])
+  await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result.getByRole('definition').nth(1)).toHaveText('100%')
 })
 

@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
+import type { AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
@@ -9,33 +10,60 @@ import { Practice } from './Practice'
 import { TextList } from './TextList'
 
 interface Session {
-  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. */
-  readonly current: { readonly key: string; readonly source: string }
+  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면 textId는 null이다. */
+  readonly current: {
+    readonly key: string
+    readonly source: string
+    readonly textId: string | null
+    readonly language: BuiltinText['language']
+  }
   /** 이번 세션에 시작한 내장 글의 id */
   readonly playedIds: ReadonlySet<string>
+  /** 이번 세션에 끝나거나 그만둔 판의 결과. 메모리에만 둔다(ADR-0002). */
+  readonly results: readonly AttemptResult[]
+  /** 판마다 Practice를 새로 세우는 번호. 같은 글을 다시 골라도 새 판이 된다. */
+  readonly serial: number
 }
 
-function startBuiltin(text: BuiltinText, playedIds: ReadonlySet<string>): Session {
+const emptySession: Session = {
+  current: { key: '', source: '', textId: null, language: 'ko' },
+  playedIds: new Set(),
+  results: [],
+  serial: 0,
+}
+
+function startBuiltin(text: BuiltinText, previous: Session): Session {
+  const serial = previous.serial + 1
   return {
-    current: { key: text.id, source: joinLines(text.source) },
-    playedIds: new Set(playedIds).add(text.id),
+    ...previous,
+    current: {
+      key: `${text.id}-${serial}`,
+      source: joinLines(text.source),
+      textId: text.id,
+      language: text.language,
+    },
+    playedIds: new Set(previous.playedIds).add(text.id),
+    serial,
   }
 }
 
 /** random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다. */
 export function App({ random = Math.random }: { random?: () => number }) {
   const [session, setSession] = useState(() =>
-    startBuiltin(pickRandomText(builtinTexts, new Set(), random), new Set()),
+    startBuiltin(pickRandomText(builtinTexts, new Set(), random), emptySession),
   )
   const [listOpen, setListOpen] = useState(false)
   const [pasting, setPasting] = useState(false)
-  // 붙여넣을 때마다 새 판이 되도록 Practice를 새로 세우는 번호
-  const [pasteNo, setPasteNo] = useState(0)
+  const sessionTypoPairs = useMemo(
+    () => session.results.flatMap((result) => result.typoPairs),
+    [session.results],
+  )
 
   const begin = (text: BuiltinText) => {
-    setSession((previous) => startBuiltin(text, previous.playedIds))
+    setSession((previous) => startBuiltin(text, previous))
     setListOpen(false)
   }
+  const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
 
   return (
     <main>
@@ -49,18 +77,33 @@ export function App({ random = Math.random }: { random?: () => number }) {
         <TextList
           texts={builtinTexts}
           onSelect={begin}
-          onRandom={() => begin(pickRandomText(builtinTexts, session.playedIds, random))}
+          onRandom={beginRandom}
         />
       )}
-      <Practice key={session.current.key} source={session.current.source} />
+      <Practice
+        key={session.current.key}
+        source={session.current.source}
+        textId={session.current.textId}
+        language={session.current.language}
+        sessionTypoPairs={sessionTypoPairs}
+        onEnd={(result) =>
+          setSession((previous) => ({ ...previous, results: [...previous.results, result] }))
+        }
+        onNext={beginRandom}
+      />
       {pasting && (
         <PasteDialog
           onStart={(pasted) => {
             setSession((previous) => ({
               ...previous,
-              current: { key: `paste-${pasteNo}`, source: joinLines(pasted) },
+              current: {
+                key: `paste-${previous.serial + 1}`,
+                source: joinLines(pasted),
+                textId: null,
+                language: 'ko',
+              },
+              serial: previous.serial + 1,
             }))
-            setPasteNo((n) => n + 1)
             setPasting(false)
           }}
           onClose={() => setPasting(false)}

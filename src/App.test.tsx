@@ -63,3 +63,43 @@ test('무작위로 다시 고르면 이미 시작한 글은 빠진다', () => {
 
   expect(currentSource()).toBe(builtinTexts[1]!.source)
 })
+
+const practiceInput = () => screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+/** 조합 없이 글자를 확정해 넣는다. */
+function type(text: string) {
+  fireEvent.input(practiceInput(), { target: { value: text }, data: text, inputType: 'insertText' })
+}
+
+const frequentJamo = () =>
+  within(screen.getByRole('region', { name: '자주 틀린 자모' }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+
+test('결과 화면의 Enter는 다음 무작위 글을 시작한다', () => {
+  render(<App random={() => 0} />)
+  type(builtinTexts[0]!.source)
+  expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+
+  fireEvent.keyDown(practiceInput(), { key: 'Enter' })
+
+  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expect(currentSource()).toBe(builtinTexts[1]!.source)
+})
+
+test('자주 틀린 자모는 이번 세션에 친 판들의 오타 쌍 전체에서 센다', () => {
+  render(<App random={() => 0} />)
+  // 첫 판 '죽는 …'에서 '줏'(ㄱ→ㅅ)을 치고 그만둔다.
+  type('줏')
+  fireEvent.keyDown(practiceInput(), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+  expect(frequentJamo()).toEqual(['ㄱ 1번'])
+
+  // 다음 판 '나 보기가 …'에서 '너'(ㅏ→ㅓ), 공백, '보', '긱'(ㄱ 더 침), '거'(ㅏ→ㅓ)를 치고 그만둔다.
+  fireEvent.keyDown(practiceInput(), { key: 'Enter' })
+  type('너 보긱거')
+  fireEvent.keyDown(practiceInput(), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+  expect(frequentJamo()).toEqual(['ㅏ 2번', 'ㄱ 1번'])
+})

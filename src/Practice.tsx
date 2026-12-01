@@ -1,12 +1,16 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   applyInput,
+  frequentJamo,
   resultOf,
   startAttempt,
   type AttemptInput,
   type AttemptResult,
   type AttemptState,
+  type JamoCount,
+  type TypoPair,
 } from './attempt'
+import type { BuiltinText } from './builtin-texts'
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
 import { breakLines, visibleLines } from './line-break'
@@ -24,6 +28,9 @@ import {
 
 /** 실시간 지표와 무입력 일시정지를 확인하는 간격(ms) */
 const TICK_MS = 200
+
+/** 결과 화면에 보여 줄 자주 틀린 자모의 수 */
+const FREQUENT_JAMO_LIMIT = 5
 
 interface PracticeState {
   readonly attempt: AttemptState
@@ -117,13 +124,42 @@ function useCellWidths(
   return widths
 }
 
+interface PracticeProps {
+  readonly source: string
+  /** 내장 글의 id. 붙여넣은 글은 null이다. */
+  readonly textId?: string | null
+  readonly language?: BuiltinText['language']
+  /** 이번 세션에 끝나거나 그만둔 판들의 오타 쌍. 자주 틀린 자모를 여기서 센다. */
+  readonly sessionTypoPairs?: readonly TypoPair[]
+  /** 판이 끝나거나 그만뒀을 때 결과를 받는다. 판마다 한 번 불린다. */
+  readonly onEnd?: (result: AttemptResult) => void
+  /** 결과 화면에서 Enter를 눌러 다음 무작위 글을 요청했다. */
+  readonly onNext?: () => void
+  readonly clock?: Clock
+}
+
 /** 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다. */
-export function Practice({ source, clock = systemClock }: { source: string; clock?: Clock }) {
+export function Practice({
+  source,
+  textId = null,
+  language = 'ko',
+  sessionTypoPairs = [],
+  onEnd,
+  onNext,
+  clock = systemClock,
+}: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [state, dispatch] = useReducer(reduce, source, (text) => start(text, clock.now()))
   const { attempt, timer, now } = state
   const finished = timer.stoppedAt !== null
   const paused = timer.pause !== null && !finished
+  // 키 처리기는 한 번만 붙이므로, 바뀌는 값은 ref로 읽는다.
+  const finishedRef = useRef(finished)
+  const onNextRef = useRef(onNext)
+  useEffect(() => {
+    finishedRef.current = finished
+    onNextRef.current = onNext
+  })
 
   const sourceRef = useRef<HTMLDivElement>(null)
   const probeRef = useRef<HTMLSpanElement>(null)
@@ -159,12 +195,27 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
       input.focus()
       dispatch({ type: 'resume', at: clock.now() })
     }
+    // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
+    let tabPressed = false
     // 단추나 대화상자처럼 스스로 입력을 받는 곳은 건드리지 않는다.
     // 그 밖에는 어디를 누르든 입력란으로 돌아와 이어 한다.
     const onKeyDown = (event: KeyboardEvent) => {
       if (handlesItself(event.target, input)) return
-      if (event.key === 'Escape') dispatch({ type: 'escape', at: clock.now() })
-      else focusAndResume()
+      const afterTab = tabPressed
+      tabPressed = false
+      if (event.key === 'Tab' && !hasModifier(event)) {
+        // 포커스가 다른 곳으로 옮겨 가지 않게 막는다.
+        event.preventDefault()
+        tabPressed = true
+      } else if (event.key === 'Enter' && afterTab) {
+        dispatch({ type: 'restart', at: clock.now() })
+      } else if (event.key === 'Enter' && finishedRef.current) {
+        onNextRef.current?.()
+      } else if (event.key === 'Escape') {
+        dispatch({ type: 'escape', at: clock.now() })
+      } else {
+        focusAndResume()
+      }
     }
     const onClick = (event: MouseEvent) => {
       if (!handlesItself(event.target, input)) focusAndResume()
@@ -194,7 +245,15 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
   }
 
   const elapsed = typingMs(timer, now)
-  const result = resultOf(attempt, elapsed)
+  const result = resultOf(attempt, { textId, language, typingMs: elapsed, endedAt: now })
+
+  // 판이 끝나거나 그만두면 결과를 한 번 알린다. 같은 판을 두 번 알리지 않도록 알린 판 상태를 기억한다.
+  const reportedRef = useRef<AttemptState | null>(null)
+  useEffect(() => {
+    if (!finished || reportedRef.current === attempt) return
+    reportedRef.current = attempt
+    onEnd?.(result)
+  })
 
   return (
     <div className="practice" data-paused={paused ? '' : undefined}>
@@ -266,9 +325,16 @@ export function Practice({ source, clock = systemClock }: { source: string; cloc
           )}
         </div>
       )}
-      {finished && <Result result={result} />}
+      {finished && (
+        <Result result={result} frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)} />
+      )}
     </div>
   )
+}
+
+/** Cmd, Ctrl, Alt와 함께 누른 키인지. 그런 키는 브라우저에 넘긴다. */
+function hasModifier(event: KeyboardEvent): boolean {
+  return event.metaKey || event.ctrlKey || event.altKey
 }
 
 /** 숨긴 입력란이 아니면서 스스로 입력을 받는 곳(단추, 다른 입력란, 대화상자)이면 참이다. */
@@ -301,15 +367,39 @@ function LiveMetrics({ result, typingMs }: { result: AttemptResult; typingMs: nu
   )
 }
 
-function Result({ result }: { result: AttemptResult }) {
+/** 자주 틀린 자모를 화면에 쓴다. 공백은 보이지 않으므로 이름으로 쓴다. */
+function jamoLabel(jamo: string): string {
+  return jamo === ' ' ? '공백' : jamo
+}
+
+/** 판이 끝나거나 그만뒀을 때의 결과 화면 */
+function Result({ result, frequent }: { result: AttemptResult; frequent: readonly JamoCount[] }) {
   return (
     <section className="result" aria-label="결과">
+      {!result.completed && <p className="result-partial">부분 결과</p>}
       <dl>
         <dt>타수</dt>
         <dd>{Math.round(result.keystrokesPerMinute)}</dd>
         <dt>정확도</dt>
         <dd>{percent.format(result.accuracy)}</dd>
+        <dt>고친 오타</dt>
+        <dd>{result.fixedTypoCount}</dd>
+        <dt>시간</dt>
+        <dd>{formatTypingTime(result.typingMs)}</dd>
       </dl>
+      {frequent.length > 0 && (
+        <section className="frequent-jamo" aria-label="자주 틀린 자모">
+          <h2>자주 틀린 자모</h2>
+          <ol>
+            {frequent.map(({ jamo, count }) => (
+              <li key={jamo}>
+                <span className="jamo">{jamoLabel(jamo)}</span> {count}번
+              </li>
+            ))}
+          </ol>
+        </section>
+      )}
+      <p className="result-guide">Enter 다음 글 · Tab, Enter 처음부터 다시</p>
     </section>
   )
 }
