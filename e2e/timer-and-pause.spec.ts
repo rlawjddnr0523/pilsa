@@ -30,7 +30,7 @@ test('5초 동안 치지 않으면 원문이 흐려지고 안내가 보이며, �
   await page.clock.runFor(6_000)
 
   await expect(page.getByText(guideText)).toBeVisible()
-  await expect(page.getByRole('paragraph')).toHaveCSS('opacity', '0.3')
+  await expect(page.locator('.source')).toHaveCSS('opacity', '0.3')
   await expect(metrics(page).getByRole('definition').nth(2)).toHaveText('0:00')
 
   await page.keyboard.press('Shift')

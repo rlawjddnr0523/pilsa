@@ -45,7 +45,7 @@ async function startTyping(page: Page): Promise<CDPSession> {
   await page.goto('/')
   await page.getByRole('button', { name: '글 목록' }).click()
   await page.getByRole('button', { name: seosi.title }).click()
-  await page.getByRole('paragraph').click()
+  await page.locator('.source').click()
   await expect(page.getByLabel('연습 입력')).toBeFocused()
   return page.context().newCDPSession(page)
 }
@@ -121,4 +121,38 @@ test('숨긴 입력란에는 조합 중 글자만 남고, 확정되면 비워진
   await expect(input).toHaveValue('')
   await setComposition(cdp, 'ㄴ')
   await expect(input).toHaveValue('ㄴ')
+})
+
+test.describe('줄 나눔과 3줄 표시', () => {
+  test.use({ viewport: { width: 360, height: 800 } })
+
+  test('항상 3줄이 보이고, 줄은 단어 경계(공백 뒤)에서 나뉜다', async ({ page }) => {
+    await startTyping(page)
+
+    const lines = page.locator('.line')
+    await expect(lines).toHaveCount(3)
+    const texts = await lines.allTextContents()
+    for (const text of texts.slice(0, -1)) expect(text.endsWith(' ')).toBe(true)
+  })
+
+  test('커서가 셋째 줄로 넘어가면 한 줄씩 올라가 커서 줄이 둘째 줄에 온다', async ({ page }) => {
+    const cdp = await startTyping(page)
+    const lines = page.locator('.line')
+    const firstLineBefore = (await lines.first().textContent())!
+
+    await typeWithIme(cdp, seosi.source.slice(0, 40))
+
+    await expect(lines).toHaveCount(3)
+    await expect(lines.first()).not.toHaveText(firstLineBefore)
+    await expect(lines.nth(1).locator('.char[data-cursor]')).toHaveCount(1)
+  })
+
+  test('창 폭이 바뀌면 줄을 다시 나눈다', async ({ page }) => {
+    await startTyping(page)
+    const firstLineNarrow = await page.locator('.line').first().textContent()
+
+    await page.setViewportSize({ width: 1400, height: 800 })
+
+    await expect(page.locator('.line').first()).not.toHaveText(firstLineNarrow!)
+  })
 })

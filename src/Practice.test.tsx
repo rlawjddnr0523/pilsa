@@ -83,7 +83,7 @@ test('5초 동안 입력이 없으면 일시정지되고, 그 5초는 시간에�
   advance(5_000)
 
   expect(guide()).not.toBeNull()
-  expect(screen.getByRole('paragraph').closest('[data-paused]')).not.toBeNull()
+  expect(document.querySelector('.source')!.closest('[data-paused]')).not.toBeNull()
   expect(metric('시간')).toBe('0:02')
   expect(menu()).toBeNull()
 })
