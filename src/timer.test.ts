@@ -126,7 +126,7 @@ describe('Esc와 포커스 잃음', () => {
   })
 })
 
-describe('멈춤', () => {
+describe('판이 끝나거나 그만둘 때', () => {
   test('판이 끝나면 시간이 더 흐르지 않고 일시정지도 되지 않는다', () => {
     let timer = recordInput(initialTimer, 0)
     timer = stop(timer, 3_000)
@@ -135,7 +135,7 @@ describe('멈춤', () => {
     expect(pause(timer, 'menu', 4_000).pause).toBeNull()
   })
 
-  test('일시정지 중에 멈추면 일시정지한 때까지만 잰다', () => {
+  test('일시정지 중에 그만두면 일시정지한 때까지만 잰다', () => {
     let timer = recordInput(initialTimer, 0)
     timer = pause(timer, 'menu', 2_000)
     timer = stop(timer, 9_000)

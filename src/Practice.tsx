@@ -10,9 +10,9 @@ import {
   type JamoCount,
   type TypoPair,
 } from './attempt'
-import type { BuiltinText } from './builtin-texts'
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
+import { DEFAULT_LANGUAGE, type Language } from './language'
 import { breakLines, visibleLines } from './line-break'
 import {
   checkIdle,
@@ -33,6 +33,8 @@ const TICK_MS = 200
 const FREQUENT_JAMO_LIMIT = 5
 
 interface PracticeState {
+  /** 이 판의 원문. 처음부터 다시 할 때 쓴다. */
+  readonly source: string
   readonly attempt: AttemptState
   readonly timer: TimerState
   /** 마지막으로 읽은 시각(ms). 화면은 이 시각을 기준으로 그린다. */
@@ -50,7 +52,7 @@ type Action =
   | { readonly type: 'quit'; readonly at: number }
 
 function start(source: string, at: number): PracticeState {
-  return { attempt: startAttempt(source), timer: initialTimer, now: at }
+  return { source, attempt: startAttempt(source), timer: initialTimer, now: at }
 }
 
 function reduce(state: PracticeState, action: Action): PracticeState {
@@ -63,6 +65,7 @@ function reduce(state: PracticeState, action: Action): PracticeState {
       // 판 엔진이 무시한 입력(첫 입력의 한/영 불일치)은 타이머를 시작하지 않는다.
       const recorded = next.startedAt === null ? timer : recordInput(timer, now)
       return {
+        ...state,
         attempt: next,
         timer: next.finishedAt === null ? recorded : stop(recorded, now),
         now,
@@ -81,7 +84,7 @@ function reduce(state: PracticeState, action: Action): PracticeState {
     case 'resume':
       return { ...state, timer: resume(timer, now), now }
     case 'restart':
-      return start(attempt.chars.map((char) => char.expected).join(''), now)
+      return start(state.source, now)
     case 'quit':
       return { ...state, timer: stop(timer, now), now }
   }
@@ -128,7 +131,7 @@ interface PracticeProps {
   readonly source: string
   /** 내장 글의 id. 붙여넣은 글은 null이다. */
   readonly textId?: string | null
-  readonly language?: BuiltinText['language']
+  readonly language?: Language
   /** 이번 세션에 끝나거나 그만둔 판들의 오타 쌍. 자주 틀린 자모를 여기서 센다. */
   readonly sessionTypoPairs?: readonly TypoPair[]
   /** 판이 끝나거나 그만뒀을 때 결과를 받는다. 판마다 한 번 불린다. */
@@ -144,7 +147,7 @@ interface PracticeProps {
 export function Practice({
   source,
   textId = null,
-  language = 'ko',
+  language = DEFAULT_LANGUAGE,
   sessionTypoPairs = [],
   onEnd,
   onNext,
@@ -257,8 +260,7 @@ export function Practice({
     inputRef.current?.focus()
   }
 
-  const elapsed = typingMs(timer, now)
-  const result = resultOf(attempt, { textId, language, typingMs: elapsed, endedAt: now })
+  const result = resultOf(attempt, { textId, language, typingMs: typingMs(timer, now), endedAt: now })
 
   // 판이 끝나거나 그만두면 결과를 한 번 알린다. 같은 판을 두 번 알리지 않도록 알린 판 상태를 기억한다.
   // 입력 없이 그만둔 판은 결과를 만들지 않는다.
@@ -271,7 +273,7 @@ export function Practice({
 
   return (
     <div className="practice" data-paused={paused ? '' : undefined}>
-      <LiveMetrics result={result} typingMs={elapsed} />
+      <LiveMetrics result={result} />
       <div ref={sourceRef} className="source">
         {shown.map((lineIndex) => {
           const [start, end] = lines[lineIndex]!
@@ -389,18 +391,31 @@ function formatTypingTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+/** 타수, 정확도, (고친 오타 수,) 실제로 친 시간을 이름과 값의 목록으로 쓴다. */
+function Metrics({ result, withFixedTypos }: { result: AttemptResult; withFixedTypos: boolean }) {
+  return (
+    <dl>
+      <dt>타수</dt>
+      <dd>{Math.round(result.keystrokesPerMinute)}</dd>
+      <dt>정확도</dt>
+      <dd>{percent.format(result.accuracy)}</dd>
+      {withFixedTypos && (
+        <>
+          <dt>고친 오타</dt>
+          <dd>{result.fixedTypoCount}</dd>
+        </>
+      )}
+      <dt>시간</dt>
+      <dd>{formatTypingTime(result.typingMs)}</dd>
+    </dl>
+  )
+}
+
 /** 치는 동안 작게 보이는 누적 평균 타수, 정확도, 실제로 친 시간 */
-function LiveMetrics({ result, typingMs }: { result: AttemptResult; typingMs: number }) {
+function LiveMetrics({ result }: { result: AttemptResult }) {
   return (
     <section className="live-metrics" aria-label="실시간 지표">
-      <dl>
-        <dt>타수</dt>
-        <dd>{Math.round(result.keystrokesPerMinute)}</dd>
-        <dt>정확도</dt>
-        <dd>{percent.format(result.accuracy)}</dd>
-        <dt>시간</dt>
-        <dd>{formatTypingTime(typingMs)}</dd>
-      </dl>
+      <Metrics result={result} withFixedTypos={false} />
     </section>
   )
 }
@@ -415,16 +430,7 @@ function Result({ result, frequent }: { result: AttemptResult; frequent: readonl
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
-      <dl>
-        <dt>타수</dt>
-        <dd>{Math.round(result.keystrokesPerMinute)}</dd>
-        <dt>정확도</dt>
-        <dd>{percent.format(result.accuracy)}</dd>
-        <dt>고친 오타</dt>
-        <dd>{result.fixedTypoCount}</dd>
-        <dt>시간</dt>
-        <dd>{formatTypingTime(result.typingMs)}</dd>
-      </dl>
+      <Metrics result={result} withFixedTypos />
       {frequent.length > 0 && (
         <section className="frequent-jamo" aria-label="자주 틀린 자모">
           <h2>자주 틀린 자모</h2>

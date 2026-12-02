@@ -3,6 +3,7 @@ import type { AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
+import { DEFAULT_LANGUAGE, type Language } from './language'
 import { PasteDialog } from './PasteDialog'
 import { pickRandomText } from './pick-text'
 import { joinLines } from './reflow'
@@ -15,7 +16,7 @@ interface Session {
     readonly key: string
     readonly source: string
     readonly textId: string | null
-    readonly language: BuiltinText['language']
+    readonly language: Language
   }
   /** 이번 세션에 입력을 시작한 내장 글의 id */
   readonly playedIds: ReadonlySet<string>
@@ -26,18 +27,22 @@ interface Session {
 }
 
 const emptySession: Session = {
-  current: { key: '', source: '', textId: null, language: 'ko' },
+  current: { key: '', source: '', textId: null, language: DEFAULT_LANGUAGE },
   playedIds: new Set(),
   results: [],
   serial: 0,
 }
 
-function startBuiltin(text: BuiltinText, previous: Session): Session {
+/** 원문 하나로 새 판을 시작한다. 내장 글이 아니면 id는 null이다. */
+function startText(
+  text: { readonly id: string | null; readonly source: string; readonly language: Language },
+  previous: Session,
+): Session {
   const serial = previous.serial + 1
   return {
     ...previous,
     current: {
-      key: `${text.id}-${serial}`,
+      key: `${text.id ?? 'paste'}-${serial}`,
       source: joinLines(text.source),
       textId: text.id,
       language: text.language,
@@ -49,7 +54,7 @@ function startBuiltin(text: BuiltinText, previous: Session): Session {
 /** random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다. */
 export function App({ random = Math.random }: { random?: () => number }) {
   const [session, setSession] = useState(() =>
-    startBuiltin(pickRandomText(builtinTexts, new Set(), random), emptySession),
+    startText(pickRandomText(builtinTexts, new Set(), random), emptySession),
   )
   const [listOpen, setListOpen] = useState(false)
   const [pasting, setPasting] = useState(false)
@@ -59,7 +64,7 @@ export function App({ random = Math.random }: { random?: () => number }) {
   )
 
   const begin = (text: BuiltinText) => {
-    setSession((previous) => startBuiltin(text, previous))
+    setSession((previous) => startText(text, previous))
     setListOpen(false)
   }
   const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
@@ -103,16 +108,9 @@ export function App({ random = Math.random }: { random?: () => number }) {
       {pasting && (
         <PasteDialog
           onStart={(pasted) => {
-            setSession((previous) => ({
-              ...previous,
-              current: {
-                key: `paste-${previous.serial + 1}`,
-                source: joinLines(pasted),
-                textId: null,
-                language: 'ko',
-              },
-              serial: previous.serial + 1,
-            }))
+            setSession((previous) =>
+              startText({ id: null, source: pasted, language: DEFAULT_LANGUAGE }, previous),
+            )
             setPasting(false)
           }}
           onClose={() => setPasting(false)}

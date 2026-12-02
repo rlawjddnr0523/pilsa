@@ -1,3 +1,5 @@
+import type { Language } from './language'
+
 /** 내장 글 하나. 메타데이터와 원문을 함께 가진다. */
 export interface BuiltinText {
   readonly id: string
@@ -7,7 +9,7 @@ export interface BuiltinText {
   readonly edition: string
   /** 저작권 근거 */
   readonly copyrightBasis: string
-  readonly language: 'ko'
+  readonly language: Language
   /** 원문. 줄바꿈과 문단 구분 없이 공백 한 칸으로 이어 붙인 상태다. */
   readonly source: string
 }

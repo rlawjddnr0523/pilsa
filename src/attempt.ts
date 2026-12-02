@@ -1,8 +1,8 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
-import type { BuiltinText } from './builtin-texts'
 import { canLeadTo, countKeystrokes, toJamo } from './hangul'
+import type { Language } from './language'
 import { isScriptMismatch } from './script'
 
 /** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
@@ -63,7 +63,7 @@ export interface AttemptState {
 export interface AttemptResult {
   /** 내장 글의 id. 붙여넣은 글은 null이다. */
   readonly textId: string | null
-  readonly language: BuiltinText['language']
+  readonly language: Language
   /** 첫 입력 시각(ms). 입력 없이 그만뒀으면 null이다. */
   readonly startedAt: number | null
   /** 판이 끝나거나 그만둔 시각(ms) */
@@ -83,7 +83,7 @@ export interface AttemptResult {
 /** 판 상태 밖에서 정해지는 결과의 값: 어떤 글을 쳤는지와 시각 */
 export interface ResultContext {
   readonly textId: string | null
-  readonly language: BuiltinText['language']
+  readonly language: Language
   /** 실제로 친 시간(ms). 타이머가 잰다. */
   readonly typingMs: number
   /** 판이 끝나거나 그만둔 시각(ms) */
