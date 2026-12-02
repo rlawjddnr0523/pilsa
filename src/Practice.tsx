@@ -255,9 +255,10 @@ export function Practice({
   const result = resultOf(attempt, { textId, language, typingMs: elapsed, endedAt: now })
 
   // 판이 끝나거나 그만두면 결과를 한 번 알린다. 같은 판을 두 번 알리지 않도록 알린 판 상태를 기억한다.
+  // 입력 없이 그만둔 판은 결과를 만들지 않는다.
   const reportedRef = useRef<AttemptState | null>(null)
   useEffect(() => {
-    if (!finished || reportedRef.current === attempt) return
+    if (!finished || !started || reportedRef.current === attempt) return
     reportedRef.current = attempt
     onEnd?.(result)
   })

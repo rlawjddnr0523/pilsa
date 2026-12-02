@@ -348,6 +348,18 @@ test('결과 화면의 Enter는 다음 글을 요청한다', () => {
   expect(next).toBe(1)
 })
 
+test('입력 없이 그만둔 판은 결과를 알리지 않는다', () => {
+  const { clock } = manualClock()
+  const ended: AttemptResult[] = []
+  render(<Practice source={SOURCE} clock={clock} onEnd={(result) => ended.push(result)} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+  expect(ended).toEqual([])
+})
+
 test('결과 화면에는 한/영 불일치 안내가 남지 않는다', () => {
   const { input, type } = setup()
   type('죽')
