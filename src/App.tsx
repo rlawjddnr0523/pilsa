@@ -4,14 +4,14 @@ import './theme.css'
 import './app.css'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { DEFAULT_LANGUAGE, type Language } from './language'
-import { PasteDialog } from './PasteDialog'
 import { pickRandomText } from './pick-text'
 import { joinLines } from './reflow'
 import { Practice } from './Practice'
 import { TextList } from './TextList'
+import type { TestEntry } from './test-entry'
 
 interface Session {
-  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면 textId는 null이다. */
+  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면(테스트 전용 시작 통로) textId는 null이다. */
   readonly current: {
     readonly key: string
     readonly source: string
@@ -33,7 +33,7 @@ const emptySession: Session = {
   serial: 0,
 }
 
-/** 원문 하나로 새 판을 시작한다. 내장 글이 아니면 id는 null이다. */
+/** 원문 하나로 새 판을 시작한다. 내장 글이 아니면(테스트 전용 시작 통로) id는 null이다. */
 function startText(
   text: { readonly id: string | null; readonly source: string; readonly language: Language },
   previous: Session,
@@ -42,7 +42,7 @@ function startText(
   return {
     ...previous,
     current: {
-      key: `${text.id ?? 'paste'}-${serial}`,
+      key: `${text.id ?? 'test-entry'}-${serial}`,
       source: joinLines(text.source),
       textId: text.id,
       language: text.language,
@@ -51,13 +51,26 @@ function startText(
   }
 }
 
-/** random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다. */
-export function App({ random = Math.random }: { random?: () => number }) {
+/**
+ * random은 [0, 1) 난수를 돌려주는 함수다. 테스트에서 주입한다.
+ * testEntry가 있으면 무작위 대신 그 고정 원문으로 첫 판을 시작한다(테스트 전용 시작 통로).
+ */
+export function App({
+  random = Math.random,
+  testEntry = null,
+}: {
+  random?: () => number
+  testEntry?: TestEntry | null
+}) {
   const [session, setSession] = useState(() =>
-    startText(pickRandomText(builtinTexts, new Set(), random), emptySession),
+    startText(
+      testEntry
+        ? { id: null, ...testEntry }
+        : pickRandomText(builtinTexts, new Set(), random),
+      emptySession,
+    ),
   )
   const [listOpen, setListOpen] = useState(false)
-  const [pasting, setPasting] = useState(false)
   const sessionTypoPairs = useMemo(
     () => session.results.flatMap((result) => result.typoPairs),
     [session.results],
@@ -69,7 +82,7 @@ export function App({ random = Math.random }: { random?: () => number }) {
   }
   const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
 
-  /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 붙여넣은 글은 세지 않는다. */
+  /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 내장 글이 아니면 세지 않는다. */
   const markPlayed = () => {
     setSession((previous) => {
       const { textId } = previous.current
@@ -82,9 +95,6 @@ export function App({ random = Math.random }: { random?: () => number }) {
     <main>
       <button type="button" onClick={() => setListOpen((open) => !open)}>
         글 목록
-      </button>
-      <button type="button" onClick={() => setPasting(true)}>
-        글 붙여넣기
       </button>
       {listOpen && (
         <TextList
@@ -105,17 +115,6 @@ export function App({ random = Math.random }: { random?: () => number }) {
         onNext={beginRandom}
         onStart={markPlayed}
       />
-      {pasting && (
-        <PasteDialog
-          onStart={(pasted) => {
-            setSession((previous) =>
-              startText({ id: null, source: pasted, language: DEFAULT_LANGUAGE }, previous),
-            )
-            setPasting(false)
-          }}
-          onClose={() => setPasting(false)}
-        />
-      )}
     </main>
   )
 }
