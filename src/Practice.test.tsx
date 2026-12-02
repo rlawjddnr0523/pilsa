@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { afterEach, expect, test } from 'vitest'
+import { afterEach, describe, expect, test } from 'vitest'
 import type { AttemptResult } from './attempt'
 import type { Clock } from './clock'
 import { Practice } from './Practice'
@@ -478,4 +478,105 @@ test('결과 화면에는 한/영 불일치 안내가 남지 않는다', () => {
 
   expect(resultRegion()).not.toBeNull()
   expect(mismatchGuide()).toBeNull()
+})
+
+describe('영어 글', () => {
+  const EN_SOURCE = 'Hi, ok.'
+
+  function setupEnglish() {
+    const { clock, advance } = manualClock()
+    render(<Practice source={EN_SOURCE} language="en" clock={clock} />)
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+    /** 입력기가 영문 상태일 때처럼 조합 없이 글자를 하나씩 확정해 넣는다. */
+    function type(text: string) {
+      for (const char of text) {
+        fireEvent.input(input, { target: { value: char }, data: char, inputType: 'insertText' })
+      }
+    }
+    return { input, type, advance }
+  }
+
+  const chars = () => Array.from(document.querySelectorAll<HTMLElement>('.source .char'))
+
+  test('확정된 글자마다 원문 글자가 맞음/틀림으로 바뀌고 커서가 넘어간다', () => {
+    const { type } = setupEnglish()
+
+    type('Hi')
+
+    expect(chars().map((char) => char.dataset.state)).toEqual([
+      'correct',
+      'correct',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+      'pending',
+    ])
+    expect(chars()[2]!.dataset.cursor).toBe('')
+  })
+
+  test('대문자 자리에 소문자를 치면 오타이고, 틀린 글자 위에 친 글자가 작게 보인다', () => {
+    const { type } = setupEnglish()
+
+    type('h')
+
+    const [first] = chars()
+    expect(first!.dataset.state).toBe('incorrect')
+    expect(first!.querySelector('.typed')!.textContent).toBe('h')
+    expect(first!.firstChild!.textContent).toBe('H') // 원문 글자는 그대로 보인다
+  })
+
+  test('끝까지 치면 결과 화면에 타수와 정확도가 보인다', () => {
+    const { type } = setupEnglish()
+
+    type(EN_SOURCE)
+
+    const result = within(resultRegion()!)
+    const terms = result.getAllByRole('term').map((term) => term.textContent)
+    expect(terms).toContain('타수')
+    expect(terms).toContain('정확도')
+    expect(result.getAllByRole('definition')[terms.indexOf('정확도')]!.textContent).toBe('100%')
+  })
+
+  test('타이머와 5초 무입력 일시정지가 한국어와 같게 동작한다', () => {
+    const { type, advance } = setupEnglish()
+
+    advance(10_000)
+    expect(metric('시간')).toBe('0:00') // 첫 입력 전에는 흐르지 않는다
+
+    type('H')
+    advance(2_000)
+    type('i')
+    advance(5_000)
+
+    expect(guide()).not.toBeNull()
+    expect(metric('시간')).toBe('0:02')
+  })
+
+  test('Esc 메뉴의 처음부터 다시와 그만두기가 한국어와 같게 동작한다', () => {
+    const { input, type } = setupEnglish()
+    type('Hi')
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    expect(menu()).not.toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
+    expect(countByState('pending')).toBe(EN_SOURCE.length)
+
+    type('H')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+    expect(resultRegion()).not.toBeNull()
+    expect(screen.getByText('부분 결과')).toBeDefined()
+  })
+
+  test('Option+Backspace는 직전 단어를 지우고, 커서 앞이 공백이면 공백과 앞 단어를 함께 지운다', () => {
+    const { input, type } = setupEnglish()
+    type('Hi, o')
+
+    fireEvent.keyDown(input, { key: 'Backspace', altKey: true }) // 'o'를 지운다
+    expect(countByState('pending')).toBe(EN_SOURCE.length - 4)
+    fireEvent.keyDown(input, { key: 'Backspace', altKey: true }) // 'Hi, '를 지운다
+
+    expect(countByState('pending')).toBe(EN_SOURCE.length)
+  })
 })

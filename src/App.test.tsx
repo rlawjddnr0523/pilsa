@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { App } from './App'
+import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinTexts } from './builtin-texts'
 import { toJamo, toSyllable } from './hangul'
 
@@ -65,6 +66,59 @@ test('목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', (
 
   expect(currentSource()).toBe(target.source)
   expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
+})
+
+const languageChoice = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: '언어' })).getByRole<HTMLInputElement>('radio', {
+    name,
+  })
+
+test('글 목록 위에 언어 선택이 있고, 열었을 때는 한국어가 골라져 있다', () => {
+  render(<App random={() => 0} />)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+
+  expect(languageChoice('한국어').checked).toBe(true)
+  expect(languageChoice('영어').checked).toBe(false)
+  // 언어 선택이 글 목록보다 앞에 있다.
+  const list = screen.getByRole('region', { name: '글 목록' })
+  const selector = screen.getByRole('radiogroup', { name: '언어' })
+  expect(selector.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})
+
+test('영어를 고르면 영어 내장 글로 판이 시작되고 목록이 닫힌다', () => {
+  render(<App random={() => 0} />)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('영어'))
+
+  expect(currentSource()).toBe(builtinEnglishTexts[0]!.source)
+  expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  expect(languageChoice('영어').checked).toBe(true)
+})
+
+test('영어에서 한국어를 다시 고르면 한국어 무작위 글로 돌아온다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('영어'))
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('한국어'))
+
+  expect(currentSource()).toBe(builtinTexts[0]!.source)
+})
+
+test('영어 글을 끝까지 치면 타수와 정확도가 결과로 보인다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('영어'))
+
+  for (const char of builtinEnglishTexts[0]!.source) type(char)
+
+  const result = within(screen.getByRole('region', { name: '결과' }))
+  expect(result.getByText('타수')).toBeDefined()
+  expect(result.getByText('정확도').nextElementSibling?.textContent).toBe('100%')
 })
 
 function typeFirstChar() {

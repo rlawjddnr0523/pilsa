@@ -148,6 +148,50 @@ describe.each<Browser>(['chrome', 'safari'])('%s 순서', (browser) => {
   })
 })
 
+describe('영어 글자 입력 (조합 없음)', () => {
+  /** 입력기가 영문 상태일 때처럼 keydown 뒤에 조합 없이 글자 하나를 넣는다. 대문자는 Shift와 함께 친다. */
+  function typeKey(char: string) {
+    fireEvent.keyDown(input, { key: char, shiftKey: char !== char.toLowerCase() })
+    fireEvent.input(input, {
+      target: { value: input.value + char },
+      data: char,
+      inputType: 'insertText',
+      isComposing: false,
+    })
+  }
+
+  test("\"Hi, it's well-known.\"를 치면 글자마다 확정 입력 이벤트로 바뀐다", () => {
+    const text = "Hi, it's well-known."
+    for (const char of text) typeKey(char)
+
+    expect(received).toEqual(Array.from(text, (char) => ({ type: 'confirm', text: char })))
+  })
+
+  test('글자가 확정될 때마다 입력란이 비워진다', () => {
+    const values: string[] = []
+    for (const char of 'Ab 1') {
+      typeKey(char)
+      values.push(input.value)
+    }
+
+    expect(values).toEqual(['', '', '', ''])
+  })
+
+  test('영어 글자를 치다가 Backspace와 Option+Backspace는 지우기와 단어 지우기가 된다', () => {
+    typeKey('a')
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    typeKey('b')
+    fireEvent.keyDown(input, { key: 'Backspace', altKey: true })
+
+    expect(received).toEqual([
+      { type: 'confirm', text: 'a' },
+      { type: 'delete' },
+      { type: 'confirm', text: 'b' },
+      { type: 'deleteWord' },
+    ])
+  })
+})
+
 describe('지우기', () => {
   test('조합 중이 아닐 때 Backspace는 지우기가 된다', () => {
     const notCancelled = fireEvent.keyDown(input, { key: 'Backspace' })

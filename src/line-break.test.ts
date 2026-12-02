@@ -18,6 +18,11 @@ test('한 단어가 한 줄보다 길면 글자 단위로 끊는다', () => {
   expect(texts('abcdefg', 3)).toEqual(['abc', 'def', 'g'])
 })
 
+test('영어 원문은 공백에서만 나누고 하이픈 뒤에서는 나누지 않는다', () => {
+  // 'It is well-'(11자)은 폭 12 안에 들어가지만, 하이픈 뒤에서 끊지 않고 단어 전체를 다음 줄로 넘긴다.
+  expect(texts('It is well-known.', 12)).toEqual(['It is ', 'well-known.'])
+})
+
 test('글자 너비가 다르면 너비 합으로 나눈다', () => {
   expect(texts('가가 가', 4, (ch) => (ch === '가' ? 2 : 1))).toEqual(['가가 ', '가'])
 })
