@@ -16,6 +16,18 @@ test('앱이 본문 영역을 그린다', () => {
   expect(screen.getByRole('main')).toBeDefined()
 })
 
+test('글 붙여넣기 버튼이 보이지 않는다', () => {
+  render(<App random={() => 0} />)
+
+  expect(screen.queryByRole('button', { name: '글 붙여넣기' })).toBeNull()
+})
+
+test('시작 통로로 고정 원문을 주면 그 글로 바로 판이 시작된다', () => {
+  render(<App testEntry={{ source: '가나 다\n라', language: 'ko' }} />)
+
+  expect(currentSource()).toBe('가나 다 라')
+})
+
 test('열면 내장 글 하나가 무작위로 시작된다', () => {
   render(<App random={() => 0} />)
   expect(currentSource()).toBe(builtinTexts[0]!.source)
