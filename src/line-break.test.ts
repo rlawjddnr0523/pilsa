@@ -48,3 +48,8 @@ test('커서가 첫째·둘째 줄이면 처음부터, 셋째 줄부터는 커�
 test('줄이 3줄보다 적으면 있는 줄만 보인다', () => {
   expect(visibleLines(0, 2)).toEqual([0, 1])
 })
+
+test('글 끝에서는 더 올리지 않고 마지막 3줄을 보여 준다', () => {
+  expect(visibleLines(9, 10)).toEqual([7, 8, 9])
+  expect(visibleLines(2, 3)).toEqual([0, 1, 2])
+})

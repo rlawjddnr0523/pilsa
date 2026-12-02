@@ -55,9 +55,13 @@ export function breakLines(
   return lines
 }
 
-/** 보일 줄의 번호들. 커서가 있는 줄이 가운데(둘째 줄)에 오도록 올라가고, 첫 줄 앞으로는 올라가지 않는다. */
+/**
+ * 보일 줄의 번호들. 커서가 있는 줄이 가운데(둘째 줄)에 오도록 올라간다.
+ * 첫 줄 앞으로는 올라가지 않고, 글 끝에서는 더 올리지 않고 마지막 3줄을 보여 준다.
+ */
 export function visibleLines(cursorLine: number, lineCount: number): number[] {
-  const top = Math.max(0, cursorLine - 1)
+  const lastTop = Math.max(0, lineCount - VISIBLE_LINE_COUNT)
+  const top = Math.min(Math.max(0, cursorLine - 1), lastTop)
   const bottom = Math.min(lineCount, top + VISIBLE_LINE_COUNT)
   return Array.from({ length: bottom - top }, (_, k) => top + k)
 }
