@@ -369,6 +369,54 @@ test('Cmd, Ctrl, Alt와 함께 누른 Esc와 Enter는 단축키가 아니다', (
   expect(next).toBe(0)
 })
 
+/** 입력기로 text를 조합하는 중인 상태를 만든다. */
+function compose(input: HTMLInputElement, text: string) {
+  fireEvent.compositionStart(input, { data: '' })
+  fireEvent.compositionUpdate(input, { data: text })
+}
+
+test('조합 중에 Esc로 메뉴를 연 뒤 조합 중 글자가 확정되면, 글자는 판정하고 메뉴는 그대로 둔다', () => {
+  const { input, type, advance } = setup()
+  type('죽')
+  advance(1_000)
+  compose(input, '느')
+
+  fireEvent.keyDown(input, { key: 'Escape', isComposing: true })
+  fireEvent.compositionEnd(input, { data: '느' }) // 메뉴 단추를 누르면 입력란이 포커스를 잃으며 확정된다
+  advance(10_000)
+
+  expect(menu()).not.toBeNull()
+  expect(countByState('incorrect')).toBe(1)
+  expect(metric('시간')).toBe('0:01')
+})
+
+test('조합 중에 누른 Tab과 Enter는 처음부터 다시 하지 않고, 확정된 글자는 같은 판에 들어간다', () => {
+  const { input, type } = setup()
+  type('죽')
+  compose(input, '는')
+
+  fireEvent.keyDown(input, { key: 'Tab', isComposing: true })
+  fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+  fireEvent.compositionEnd(input, { data: '는' })
+
+  expect(countByState('correct')).toBe(2)
+})
+
+test('마지막 글자를 Enter로 확정해도 결과 화면을 건너뛰지 않는다 (Safari 순서)', () => {
+  const { clock } = manualClock()
+  let next = 0
+  render(<Practice source="가" clock={clock} onNext={() => next++} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  compose(input, '가')
+
+  // Safari는 compositionend 뒤에 확정한 Enter의 keydown을 keyCode 229로 보낸다.
+  fireEvent.compositionEnd(input, { data: '가' })
+  fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 })
+
+  expect(resultRegion()).not.toBeNull()
+  expect(next).toBe(0)
+})
+
 test('입력 없이 그만둔 판은 결과를 알리지 않는다', () => {
   const { clock } = manualClock()
   const ended: AttemptResult[] = []

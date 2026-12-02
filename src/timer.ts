@@ -34,9 +34,19 @@ export const initialTimer: TimerState = {
   stoppedAt: null,
 }
 
-/** 판 입력이 들어왔다. 첫 입력이면 시작하고, 일시정지 중이면 이어 한다. */
+/**
+ * 판 입력이 들어왔다. 첫 입력이면 시작하고, 무입력 일시정지 중이면 이어 한다.
+ * Esc나 포커스 잃음으로 멈춘 뒤에 들어온 입력(입력기가 늦게 확정한 조합 중 글자)은 일시정지를 풀지 않는다.
+ * 그런 일시정지는 키를 누르거나 클릭하거나 메뉴에서 이어 할 때만 풀린다.
+ */
 export function recordInput(timer: TimerState, at: number): TimerState {
   if (timer.stoppedAt !== null) return timer
+  const { pause } = timer
+  if (pause !== null && pause.reason !== 'idle') {
+    if (timer.startedAt !== null) return timer
+    // 멈춘 동안 시작한 판은 이어 할 때부터 시간이 흐르도록, 멈춘 시각을 시작 시각으로 옮긴다.
+    return { ...timer, startedAt: at, lastInputAt: at, pause: { ...pause, since: at } }
+  }
   const resumed = resume(timer, at)
   return { ...resumed, startedAt: resumed.startedAt ?? at, lastInputAt: at }
 }

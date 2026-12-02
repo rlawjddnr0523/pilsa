@@ -214,13 +214,15 @@ export function Practice({
       tabPressed = false
       // Cmd, Ctrl, Alt와 함께 누른 키는 단축키로 받지 않고 브라우저에 넘긴다.
       const shortcut = hasModifier(event) ? '' : event.key
+      // 조합 중 글자를 확정하는 Enter는 입력기의 키다. 단축키로 받지 않는다.
+      const enter = shortcut === 'Enter' && !isImeKey(event)
       if (shortcut === 'Tab') {
         // 포커스가 다른 곳으로 옮겨 가지 않게 막는다.
         event.preventDefault()
         tabPressed = true
-      } else if (shortcut === 'Enter' && afterTab) {
+      } else if (enter && afterTab) {
         dispatch({ type: 'restart', at: clock.now() })
-      } else if (shortcut === 'Enter' && finishedRef.current) {
+      } else if (enter && finishedRef.current) {
         onNextRef.current?.()
       } else if (shortcut === 'Escape') {
         dispatch({ type: 'escape', at: clock.now() })
@@ -359,6 +361,14 @@ function handlesItself(target: EventTarget | null, input: HTMLInputElement): boo
 function takesKeys(target: EventTarget | null, input: HTMLInputElement): boolean {
   if (target === input || !(target instanceof Element)) return false
   return target.closest('input, textarea, select, dialog, [contenteditable]') !== null
+}
+
+/**
+ * 입력기가 조합에 쓰는 키인지. Safari는 조합을 확정한 키의 keydown을 compositionend 뒤에
+ * isComposing 없이 keyCode 229로 보낸다.
+ */
+function isImeKey(event: KeyboardEvent): boolean {
+  return event.isComposing || event.keyCode === 229
 }
 
 /** 단추나 링크처럼 Enter나 Space로 눌리는 곳이면 참이다. */

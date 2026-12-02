@@ -102,13 +102,27 @@ describe('Esc와 포커스 잃음', () => {
     expect(typingMs(timer, 7_000)).toBe(1_000)
   })
 
-  test('일시정지 중에 입력이 들어오면 그때 이어 한다', () => {
-    let timer = recordInput(initialTimer, 0)
-    timer = pause(timer, 'blur', 1_000)
-    timer = recordInput(timer, 10_000)
+  test('Esc나 포커스 잃음으로 멈춘 뒤 늦게 확정된 입력은 일시정지를 풀지 않는다', () => {
+    for (const reason of ['menu', 'blur'] as const) {
+      let timer = recordInput(initialTimer, 0)
+      timer = pause(timer, reason, 1_000)
+      timer = recordInput(timer, 1_100)
 
-    expect(timer.pause).toBeNull()
-    expect(typingMs(timer, 10_000)).toBe(1_000)
+      expect(timer.pause).toEqual({ reason, since: 1_000 })
+      expect(typingMs(timer, 10_000)).toBe(1_000)
+    }
+  })
+
+  test('시작 전에 멈춘 뒤 늦게 확정된 입력은 판을 시작하되 시간은 이어 할 때부터 잰다', () => {
+    let timer = pause(initialTimer, 'menu', 1_000)
+    timer = recordInput(timer, 1_100)
+
+    expect(timer.pause?.reason).toBe('menu')
+    expect(typingMs(timer, 9_000)).toBe(0)
+
+    timer = resume(timer, 10_000)
+
+    expect(typingMs(timer, 12_000)).toBe(2_000)
   })
 })
 

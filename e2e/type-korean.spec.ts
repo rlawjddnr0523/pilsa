@@ -193,4 +193,42 @@ test.describe('줄 나눔과 3줄 표시', () => {
 
     await expect(page.locator('.line').first()).not.toHaveText(firstLineNarrow!)
   })
+
+  test('글 끝까지 치면 더 올리지 않고 마지막 3줄을 보여 준다', async ({ page }) => {
+    const cdp = await startTyping(page)
+
+    await cdp.send('Input.insertText', { text: practiceText })
+
+    await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+    await expect(page.locator('.line')).toHaveCount(3)
+  })
+})
+
+test('조합 중에 Esc로 메뉴를 연 뒤 그만두기를 누르면, 조합 중 글자는 확정되어 판정되고 결과가 보인다', async ({
+  page,
+}) => {
+  const cdp = await startTyping(page)
+  await cdp.send('Input.insertText', { text: '죽' })
+  await setComposition(cdp, '느') // 원문 '는' 자리
+
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '그만두기' }).click()
+
+  await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+  await expect(page.locator('.char').nth(1)).toHaveAttribute('data-state', 'incorrect')
+})
+
+test('조합 중에 누른 Tab과 Enter는 처음부터 다시 하지 않는다', async ({ page }) => {
+  const cdp = await startTyping(page)
+  await cdp.send('Input.insertText', { text: '죽' })
+  await setComposition(cdp, '느')
+
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await setComposition(cdp, '는')
+  await cdp.send('Input.insertText', { text: '는' })
+
+  const chars = page.locator('.char')
+  await expect(chars.nth(0)).toHaveAttribute('data-state', 'correct')
+  await expect(chars.nth(1)).toHaveAttribute('data-state', 'correct')
 })
