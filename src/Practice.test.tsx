@@ -348,6 +348,27 @@ test('결과 화면의 Enter는 다음 글을 요청한다', () => {
   expect(next).toBe(1)
 })
 
+test('Cmd, Ctrl, Alt와 함께 누른 Esc와 Enter는 단축키가 아니다', () => {
+  const { clock } = manualClock()
+  let next = 0
+  render(<Practice source={SOURCE} clock={clock} onNext={() => next++} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  const type = (text: string) =>
+    fireEvent.input(input, { target: { value: text }, data: text, inputType: 'insertText' })
+  type('죽')
+
+  fireEvent.keyDown(input, { key: 'Escape', metaKey: true })
+  expect(menu()).toBeNull()
+
+  fireEvent.keyDown(input, { key: 'Tab' })
+  fireEvent.keyDown(input, { key: 'Enter', ctrlKey: true })
+  expect(countByState('correct')).toBe(1)
+
+  type('는 날까지')
+  fireEvent.keyDown(input, { key: 'Enter', altKey: true })
+  expect(next).toBe(0)
+})
+
 test('입력 없이 그만둔 판은 결과를 알리지 않는다', () => {
   const { clock } = manualClock()
   const ended: AttemptResult[] = []

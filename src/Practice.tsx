@@ -210,15 +210,17 @@ export function Practice({
       if (handlesItself(event.target, input)) return
       const afterTab = tabPressed
       tabPressed = false
-      if (event.key === 'Tab' && !hasModifier(event)) {
+      // Cmd, Ctrl, Alt와 함께 누른 키는 단축키로 받지 않고 브라우저에 넘긴다.
+      const shortcut = hasModifier(event) ? '' : event.key
+      if (shortcut === 'Tab') {
         // 포커스가 다른 곳으로 옮겨 가지 않게 막는다.
         event.preventDefault()
         tabPressed = true
-      } else if (event.key === 'Enter' && afterTab) {
+      } else if (shortcut === 'Enter' && afterTab) {
         dispatch({ type: 'restart', at: clock.now() })
-      } else if (event.key === 'Enter' && finishedRef.current) {
+      } else if (shortcut === 'Enter' && finishedRef.current) {
         onNextRef.current?.()
-      } else if (event.key === 'Escape') {
+      } else if (shortcut === 'Escape') {
         dispatch({ type: 'escape', at: clock.now() })
       } else {
         focusAndResume()
