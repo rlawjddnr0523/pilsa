@@ -11,6 +11,7 @@ _Avoid_: 지문, 예문, 텍스트
 
 **내장 글**:
 앱에 함께 들어 있는 원문. pilsa를 위해 새로 지은 글이다.
+_Code_: BuiltinText, builtinTexts
 _Avoid_: 기본 글, 샘플
 
 **붙여넣은 글**:
@@ -24,6 +25,7 @@ _Avoid_: 읽은 글, 본 글
 
 **정규화**:
 붙여넣은 글에서 키보드로 치기 어려운 문자를 칠 수 있는 문자로 바꾸거나 없애는 일.
+_Code_: normalize
 
 ## 치기
 
@@ -34,6 +36,7 @@ _Avoid_: 게임, 라운드, 테스트
 
 **세션**:
 페이지를 연 뒤 새로고침하거나 닫기 전까지의 기간. 여러 판을 담는다.
+_Code_: Session
 
 **조합 중 글자**:
 OS 입력기가 아직 확정하지 않은 한글 음절. 원문 자리에 밑줄로 그려진다.
@@ -103,7 +106,7 @@ _Code_: accuracy
 
 **결과**:
 판 하나가 끝나거나 중단됐을 때 만들어지는 측정값 묶음.
-_Code_: AttemptResult, resultOf, ResultContext (결과를 만들 때 판 밖에서 받는 값)
+_Code_: AttemptResult, resultOf, ResultContext (결과를 만들 때 판 밖에서 받는 값). 글 ID는 textId, 언어는 language
 _Avoid_: 기록, 점수
 
 **부분 결과**:
