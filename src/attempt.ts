@@ -1,8 +1,8 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
-import { canLeadTo, countKeystrokes, toJamo } from './hangul'
-import type { Language } from './language'
+import { charRulesOf } from './char-rules'
+import { DEFAULT_LANGUAGE, type Language } from './language'
 import { isScriptMismatch } from './script'
 
 /** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
@@ -29,13 +29,18 @@ export interface AttemptChar {
   readonly typed?: string
 }
 
-/** 오타 하나에서 나온 (목표 자모, 실제 자모) 쌍. 비어 있는 자리는 빈 문자열이다. */
+/**
+ * 오타 하나에서 나온 (목표 자모, 실제 자모) 쌍. 비어 있는 자리는 빈 문자열이다.
+ * 영어는 자리별로 나누지 않고 (목표 글자, 실제로 친 글자) 하나를 같은 모양으로 담는다.
+ */
 export interface TypoPair {
   readonly expectedJamo: string
   readonly typedJamo: string
 }
 
 export interface AttemptState {
+  /** 원문의 언어. 판 엔진은 이 값으로 언어별 글자 규칙을 고른다. */
+  readonly language: Language
   /** 원문 글자마다 하나씩 */
   readonly chars: readonly AttemptChar[]
   /** 다음에 확정될 글자의 위치. 지금까지 친 글자 수와 같다. */
@@ -103,8 +108,9 @@ function pendingChar(expected: string): AttemptChar {
   return { expected, status: 'pending' }
 }
 
-export function startAttempt(source: string): AttemptState {
+export function startAttempt(source: string, language: Language = DEFAULT_LANGUAGE): AttemptState {
   return {
+    language,
     chars: Array.from(source, pendingChar),
     cursor: 0,
     ...NOT_COMPOSING,
@@ -126,10 +132,11 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
   // 판의 첫 입력이 불일치면 입력을 무시하고 안내만 띄운다. 판은 시작하지 않는다.
   if (scriptMismatch && state.startedAt === null) return { ...state, scriptMismatch }
   const startedAt = state.startedAt ?? at
+  const rules = charRulesOf(state.language)
   if (event.type === 'compose') {
     const target = state.chars[state.cursor]?.expected ?? ''
     const next = state.chars[state.cursor + 1]?.expected
-    const composingStatus = canLeadTo(event.text, target, next) ? 'neutral' : 'incorrect'
+    const composingStatus = rules.composingStatus(event.text, target, next)
     return { ...state, composingText: event.text, composingStatus, startedAt, scriptMismatch }
   }
 
@@ -140,7 +147,7 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
     if (cursor === chars.length) break
     const char = chars[cursor]!
     const correct = typed === char.expected
-    if (!correct) typoPairs.push(...typoPairsOf(char.expected, typed))
+    if (!correct) typoPairs.push(...rules.typoPairsOf(char.expected, typed))
     chars[cursor] = { ...char, status: correct ? 'correct' : 'incorrect', typed }
     cursor++
   }
@@ -169,21 +176,6 @@ function hasScriptMismatch(state: AttemptState, text: string): boolean {
   })
 }
 
-/**
- * 원문 글자와 실제로 친 글자를 초성, 중성, 종성 자리별로 견주어 틀린 자리마다 오타 쌍을 만든다.
- * 한글 음절이 아닌 글자는 글자 전체를 한 자리로 본다. 한쪽에만 있는 자리는 빈 문자열과 짝짓는다.
- */
-function typoPairsOf(expected: string, typed: string): TypoPair[] {
-  const expectedJamo = toJamo(expected)
-  const typedJamo = toJamo(typed)
-  const pairs: TypoPair[] = []
-  for (let i = 0; i < Math.max(expectedJamo.length, typedJamo.length); i++) {
-    const pair = { expectedJamo: expectedJamo[i] ?? '', typedJamo: typedJamo[i] ?? '' }
-    if (pair.expectedJamo !== pair.typedJamo) pairs.push(pair)
-  }
-  return pairs
-}
-
 /** 원문에서 end 앞 단어의 첫 위치. 단어 앞의 공백은 건너뛴다. 친 글이 아니라 원문으로 경계를 찾는다. */
 function wordStart(chars: readonly AttemptChar[], end: number): number {
   let i = end
@@ -209,7 +201,9 @@ function deleteBack(state: AttemptState, from: number): AttemptState {
 export function resultOf(state: AttemptState, context: ResultContext): AttemptResult {
   const correct = state.chars.filter((char) => char.status === 'correct')
   const minutes = context.typingMs / 60_000
-  const keystrokes = countKeystrokes(correct.map((char) => char.expected).join(''))
+  const keystrokes = charRulesOf(state.language).countKeystrokes(
+    correct.map((char) => char.expected).join(''),
+  )
   return {
     textId: context.textId,
     language: context.language,
@@ -222,6 +216,12 @@ export function resultOf(state: AttemptState, context: ResultContext): AttemptRe
     typoPairs: state.typoPairs,
     completed: state.finishedAt !== null,
   }
+}
+
+/** 글자 5개를 단어 1개로 센 분당 단어 수. 값 = 맞게 친 글자 수 ÷ 5 ÷ 실제로 친 시간(분) */
+export function wordsPerMinute(correctChars: number, typingMs: number): number {
+  const minutes = typingMs / 60_000
+  return minutes > 0 ? correctChars / 5 / minutes : 0
 }
 
 /**

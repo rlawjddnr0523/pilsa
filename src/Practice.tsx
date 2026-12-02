@@ -51,8 +51,8 @@ type Action =
   | { readonly type: 'restart'; readonly at: number }
   | { readonly type: 'quit'; readonly at: number }
 
-function start(source: string, at: number): PracticeState {
-  return { source, attempt: startAttempt(source), timer: initialTimer, now: at }
+function start(source: string, language: Language, at: number): PracticeState {
+  return { source, attempt: startAttempt(source, language), timer: initialTimer, now: at }
 }
 
 function reduce(state: PracticeState, action: Action): PracticeState {
@@ -84,7 +84,7 @@ function reduce(state: PracticeState, action: Action): PracticeState {
     case 'resume':
       return { ...state, timer: resume(timer, now), now }
     case 'restart':
-      return start(state.source, now)
+      return start(state.source, attempt.language, now)
     case 'quit':
       return { ...state, timer: stop(timer, now), now }
   }
@@ -155,7 +155,7 @@ export function Practice({
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
-  const [state, dispatch] = useReducer(reduce, source, (text) => start(text, clock.now()))
+  const [state, dispatch] = useReducer(reduce, source, (text) => start(text, language, clock.now()))
   const { attempt, timer, now } = state
   const finished = timer.stoppedAt !== null
   const started = attempt.startedAt !== null
