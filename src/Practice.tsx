@@ -341,9 +341,12 @@ export function Practice({
           )}
         </div>
       )}
-      {finished && (
-        <Result result={result} frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)} />
-      )}
+      {finished &&
+        (started ? (
+          <Result result={result} frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)} />
+        ) : (
+          <EmptyResult />
+        ))}
     </div>
   )
 }
@@ -423,6 +426,16 @@ function LiveMetrics({ result }: { result: AttemptResult }) {
 /** 자주 틀린 자모를 화면에 쓴다. 공백은 보이지 않으므로 이름으로 쓴다. */
 function jamoLabel(jamo: string): string {
   return jamo === ' ' ? '공백' : jamo
+}
+
+/** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */
+function EmptyResult() {
+  return (
+    <section className="result" aria-label="결과">
+      <p>친 글자가 없어 결과가 없습니다</p>
+      <p className="result-guide">Enter 다음 글 · Tab, Enter 처음부터 다시</p>
+    </section>
+  )
 }
 
 /** 판이 끝나거나 그만뒀을 때의 결과 화면 */

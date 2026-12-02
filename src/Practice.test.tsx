@@ -429,6 +429,44 @@ test('입력 없이 그만둔 판은 결과를 알리지 않는다', () => {
   expect(ended).toEqual([])
 })
 
+/** 입력 없이 그만둔 화면을 만든다. */
+function quitWithoutInput(onNext?: () => void) {
+  const { clock } = manualClock()
+  render(<Practice source={SOURCE} clock={clock} onNext={onNext} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  fireEvent.keyDown(input, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+  return input
+}
+
+test('입력 없이 그만두면 결과 대신 친 글자가 없다는 안내만 보여 준다', () => {
+  quitWithoutInput()
+
+  const region = within(resultRegion()!)
+  expect(region.getByText('친 글자가 없어 결과가 없습니다')).toBeDefined()
+  expect(region.queryByText('부분 결과')).toBeNull()
+  expect(region.queryAllByRole('term')).toEqual([])
+})
+
+test('입력 없이 그만둔 화면의 Enter는 다음 글을 요청한다', () => {
+  let next = 0
+  const input = quitWithoutInput(() => next++)
+
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(next).toBe(1)
+})
+
+test('입력 없이 그만둔 화면에서 Tab 다음 Enter는 처음부터 다시 한다', () => {
+  const input = quitWithoutInput()
+
+  fireEvent.keyDown(input, { key: 'Tab' })
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(resultRegion()).toBeNull()
+  expect(countByState('pending')).toBe(Array.from(SOURCE).length)
+})
+
 test('결과 화면에는 한/영 불일치 안내가 남지 않는다', () => {
   const { input, type } = setup()
   type('죽')
