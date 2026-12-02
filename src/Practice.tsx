@@ -307,7 +307,7 @@ export function Practice({
         autoCapitalize="off"
         spellCheck={false}
       />
-      {attempt.scriptMismatch && (
+      {attempt.scriptMismatch && !finished && (
         <div className="script-mismatch" role="alert">
           한/영 전환을 확인하세요
         </div>

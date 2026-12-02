@@ -347,3 +347,16 @@ test('결과 화면의 Enter는 다음 글을 요청한다', () => {
 
   expect(next).toBe(1)
 })
+
+test('결과 화면에는 한/영 불일치 안내가 남지 않는다', () => {
+  const { input, type } = setup()
+  type('죽')
+  type('s')
+  expect(mismatchGuide()).not.toBeNull()
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+  expect(resultRegion()).not.toBeNull()
+  expect(mismatchGuide()).toBeNull()
+})
