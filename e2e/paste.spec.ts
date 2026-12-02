@@ -51,6 +51,19 @@ test('대화상자 입력란에서 한글 조합이 평소대로 동작한다', 
   await expect(textarea).toHaveValue('하')
 })
 
+test('Esc로 닫은 뒤 Enter를 누르면 대화상자를 다시 열지 않고 판으로 돌아온다', async ({ page }) => {
+  const dialog = await openDialog(page)
+  await dialog.getByLabel('붙여넣을 글').focus()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeHidden()
+  await expect(page.getByRole('button', { name: '글 붙여넣기' })).toBeFocused()
+
+  await page.keyboard.press('Enter')
+
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  await expect(dialog).toBeHidden()
+})
+
 test('취소하면 대화상자가 닫히고 글은 그대로다', async ({ page }) => {
   const dialog = await openDialog(page)
   const before = await page.locator('.source').textContent()

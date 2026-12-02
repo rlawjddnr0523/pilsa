@@ -83,6 +83,43 @@ test('입력을 시작한 글은 무작위에서 빠진다', () => {
 
 const practiceInput = () => screen.getByLabelText<HTMLInputElement>('연습 입력')
 
+const pauseGuide = () => screen.queryByText('클릭하거나 아무 키나 눌러 계속')
+
+/** 상단 단추를 눌러 포커스가 그 단추로 옮겨 간 상태를 만든다. */
+function clickTopButton(name: string) {
+  const button = screen.getByRole('button', { name })
+  button.focus() // jsdom의 click은 포커스를 옮기지 않는다
+  fireEvent.click(button)
+  return button
+}
+
+test('글 목록 단추를 누른 뒤에도 Esc는 일시정지 메뉴를 연다', () => {
+  render(<App random={() => 0} />)
+  typeFirstChar()
+
+  const button = clickTopButton('글 목록')
+  fireEvent.keyDown(button, { key: 'Escape' })
+
+  expect(screen.getByRole('group', { name: '일시정지 메뉴' })).toBeDefined()
+})
+
+test('글 목록 단추를 누른 뒤 Enter나 Space는 단추를 다시 누르지 않고 판으로 돌아와 이어 한다', () => {
+  render(<App random={() => 0} />)
+  typeFirstChar()
+  const button = clickTopButton('글 목록')
+  expect(pauseGuide()).not.toBeNull()
+
+  const enterNotPrevented = fireEvent.keyDown(button, { key: 'Enter' })
+
+  expect(enterNotPrevented).toBe(false)
+  expect(document.activeElement).toBe(practiceInput())
+  expect(pauseGuide()).toBeNull()
+
+  button.focus()
+  expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false)
+  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+})
+
 /** 조합 없이 글자를 확정해 넣는다. */
 function type(text: string) {
   fireEvent.input(practiceInput(), { target: { value: text }, data: text, inputType: 'insertText' })

@@ -204,10 +204,12 @@ export function Practice({
     }
     // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
     let tabPressed = false
-    // 단추나 대화상자처럼 스스로 입력을 받는 곳은 건드리지 않는다.
-    // 그 밖에는 어디를 누르든 입력란으로 돌아와 이어 한다.
+    // 다른 입력란이나 대화상자 안에서 누른 키는 건드리지 않는다.
+    // 그 밖에는 단추에 포커스가 있어도 판의 키로 받는다.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (handlesItself(event.target, input)) return
+      if (takesKeys(event.target, input)) return
+      // 단추를 누른 뒤 포커스가 단추에 남아 있어도 Enter나 Space가 그 단추를 다시 누르지 않게 막는다.
+      if (isActivationKey(event) && isClickable(event.target)) event.preventDefault()
       const afterTab = tabPressed
       tabPressed = false
       // Cmd, Ctrl, Alt와 함께 누른 키는 단축키로 받지 않고 브라우저에 넘긴다.
@@ -347,10 +349,26 @@ function hasModifier(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey || event.altKey
 }
 
-/** 숨긴 입력란이 아니면서 스스로 입력을 받는 곳(단추, 다른 입력란, 대화상자)이면 참이다. */
+/** 숨긴 입력란이 아니면서 스스로 클릭을 받는 곳(단추, 다른 입력란, 대화상자)이면 참이다. */
 function handlesItself(target: EventTarget | null, input: HTMLInputElement): boolean {
   if (target === input || !(target instanceof Element)) return false
   return target.closest('button, a, input, textarea, select, dialog') !== null
+}
+
+/** 숨긴 입력란이 아니면서 스스로 키 입력을 받는 곳(다른 입력란, 대화상자)이면 참이다. */
+function takesKeys(target: EventTarget | null, input: HTMLInputElement): boolean {
+  if (target === input || !(target instanceof Element)) return false
+  return target.closest('input, textarea, select, dialog, [contenteditable]') !== null
+}
+
+/** 단추나 링크처럼 Enter나 Space로 눌리는 곳이면 참이다. */
+function isClickable(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('button, a') !== null
+}
+
+/** 단추를 누르는 키(Enter, Space)인지 */
+function isActivationKey(event: KeyboardEvent): boolean {
+  return event.key === 'Enter' || event.key === ' '
 }
 
 const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
