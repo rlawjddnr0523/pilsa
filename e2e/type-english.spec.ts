@@ -17,7 +17,8 @@ test('글 목록 위의 언어 선택에서 영어를 고르면 영어 내장 �
   await page.getByRole('button', { name: '글 목록' }).click()
   await expect(page.getByRole('radio', { name: '한국어' })).toBeChecked()
 
-  await page.getByRole('radio', { name: '영어' }).check()
+  // 고르면 목록이 닫히므로 check()의 클릭 뒤 확인이 실패한다. click()을 쓴다.
+  await page.getByRole('radio', { name: '영어' }).click()
 
   // 화면에는 3줄만 그려지므로 원문 앞부분만 비교한다.
   const firstWords = builtinEnglishTexts[0]!.source.split(' ').slice(0, 3).join(' ')
