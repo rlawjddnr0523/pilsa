@@ -6,6 +6,13 @@ async function openDialog(page: Page) {
   return page.getByRole('dialog', { name: '글 붙여넣기' })
 }
 
+/** 보이는 원문의 앞부분. 웹폰트가 로드되면 3줄에 들어가는 글자 수가 바뀌므로 전체를 비교하지 않는다. */
+async function sourceStart(page: Page) {
+  const start = (await page.locator('.source').textContent())!.slice(0, 30).trim()
+  expect(start).not.toBe('')
+  return start
+}
+
 test('붙여넣은 글은 정규화되어 바로 판이 시작된다', async ({ page }) => {
   const dialog = await openDialog(page)
 
@@ -19,14 +26,14 @@ test('붙여넣은 글은 정규화되어 바로 판이 시작된다', async ({ 
 
 test('정규화한 뒤 빈 글이면 시작하지 않고 안내한다', async ({ page }) => {
   const dialog = await openDialog(page)
-  const before = await page.locator('.source').textContent()
+  const before = await sourceStart(page)
 
   await dialog.getByLabel('붙여넣을 글').fill(' 😀 \n')
   await dialog.getByRole('button', { name: '시작' }).click()
 
   await expect(dialog.getByRole('alert')).toBeVisible()
   await expect(dialog).toBeVisible()
-  await expect(page.locator('.source')).toHaveText(before!)
+  await expect(page.locator('.source')).toContainText(before)
 })
 
 test('대화상자가 열린 동안에는 판 입력을 받지 않는다', async ({ page }) => {
@@ -66,10 +73,10 @@ test('Esc로 닫은 뒤 Enter를 누르면 대화상자를 다시 열지 않고 
 
 test('취소하면 대화상자가 닫히고 글은 그대로다', async ({ page }) => {
   const dialog = await openDialog(page)
-  const before = await page.locator('.source').textContent()
+  const before = await sourceStart(page)
 
   await dialog.getByRole('button', { name: '취소' }).click()
 
   await expect(dialog).toBeHidden()
-  await expect(page.locator('.source')).toHaveText(before!)
+  await expect(page.locator('.source')).toContainText(before)
 })
