@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test'
 
-const port = 4173
+// 작업 트리 여러 개에서 함께 돌릴 때는 E2E_PORT로 포트를 나눈다.
+const port = Number(process.env.E2E_PORT ?? 4173)
 const url = `http://localhost:${port}`
 
 export default defineConfig({

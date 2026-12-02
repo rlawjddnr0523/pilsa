@@ -1,0 +1,3 @@
+#!/bin/sh
+# 충돌 없는 병합도 커밋과 같은 검사를 통과해야 한다.
+exec "$(dirname "$0")/pre-commit"
