@@ -1,7 +1,5 @@
 import type { BuiltinText } from './builtin-texts'
-import type { Language } from './language'
-
-const languageNames: Readonly<Record<Language, string>> = { ko: '한국어', en: '영어' }
+import { languageNames } from './language'
 
 /** 내장 글 목록. 제목, 작가, 글자 수, 언어를 보여주고 글을 고르게 한다. */
 export function TextList({

@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react'
 import type { AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
+import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { DEFAULT_LANGUAGE, type Language } from './language'
+import { LanguageSelect } from './LanguageSelect'
 import { pickRandomText } from './pick-text'
 import { joinLines } from './reflow'
 import { Practice } from './Practice'
@@ -81,6 +83,9 @@ export function App({
     setListOpen(false)
   }
   const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
+  // 언어별 글 목록과 무작위 선택은 이슈 05에서 한다. 그때까지 영어는 내장 영어 글의 첫 편으로 시작한다.
+  const beginLanguage = (language: Language) =>
+    language === 'en' ? begin(builtinEnglishTexts[0]!) : beginRandom()
 
   /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 내장 글이 아니면 세지 않는다. */
   const markPlayed = () => {
@@ -97,11 +102,14 @@ export function App({
         글 목록
       </button>
       {listOpen && (
-        <TextList
-          texts={builtinTexts}
-          onSelect={begin}
-          onRandom={beginRandom}
-        />
+        <>
+          <LanguageSelect value={session.current.language} onChange={beginLanguage} />
+          <TextList
+            texts={builtinTexts}
+            onSelect={begin}
+            onRandom={beginRandom}
+          />
+        </>
       )}
       <Practice
         key={session.current.key}
