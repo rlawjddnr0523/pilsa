@@ -33,6 +33,7 @@ _Code_: normalize
 
 **테스트 전용 시작 통로**:
 개발과 테스트 빌드에서만 URL 파라미터로 원문과 언어를 지정해 판을 바로 시작하는 통로. 운영 배포에는 없다.
+_Code_: TestEntry, readTestEntry
 
 ## 치기
 
@@ -84,8 +85,16 @@ _Code_: 입력 이벤트 'delete'
 _Code_: 입력 이벤트 'deleteWord'
 
 **한/영 불일치**:
-목표 글자와 입력된 글자의 문자 체계(한글/라틴)가 다른 것.
+목표 글자와 입력된 글자의 문자 체계(한글/라틴)가 다른 것. 영어 글에서는 목표 글자가 숫자, 공백, 문장부호여도 한글 입력은 불일치다.
 _Code_: scriptMismatch (판 상태), isScriptMismatch
+
+**Caps Lock 안내**:
+영어 글에서 Caps Lock이 켜진 채 입력하면 띄우는 안내. 입력은 평소처럼 판정한다.
+_Code_: capsLock (입력 이벤트와 판 상태)
+
+**언어별 글자 규칙**:
+언어마다 다른 조합 중 글자 판정, 오타 쌍 만들기, 타수 세기를 묶은 것.
+_Code_: CharRules, charRulesOf
 
 **타이머**:
 판의 실제로 친 시간을 재는 것. 첫 유효 입력에서 시작하고, 일시정지 동안 멈춘다.
@@ -126,9 +135,11 @@ _Code_: frequentJamo, JamoCount
 
 **자주 틀린 글자**:
 영어 결과에서 같은 언어 결과들의 오타 쌍을 목표 글자별로 센 것. 대문자와 소문자는 다른 글자다.
+_Code_: frequentJamo, JamoCount (자주 틀린 자모와 함께 쓴다), typoPairsIn (한 언어의 결과에서 오타 쌍 모으기)
 
 **WPM**:
 영어 결과에 타수와 함께 작게 보여주는 분당 단어 수. 글자 5개를 단어 1개로 센다. 값 = 맞게 친 글자 수 ÷ 5 ÷ 실제로 친 시간(분).
+_Code_: wordsPerMinute, correctCharCount
 
 **저장 계층**:
 결과를 세션 밖에 보관하는 곳. MVP에서는 인터페이스만 있다.
