@@ -264,6 +264,16 @@ test('끝까지 치면 결과 화면에 타수, 정확도, 고친 오타 수, �
   expect(screen.queryByText('부분 결과')).toBeNull()
 })
 
+test('한국어 결과 화면에는 WPM이 없다', () => {
+  const { type, advance } = setup()
+
+  type('죽는 날까')
+  advance(2_000)
+  type('지')
+
+  expect(within(resultRegion()!).queryByText(/WPM/)).toBeNull()
+})
+
 test('그만두면 부분 결과임을 표시한다', () => {
   const { input, type } = setup()
   type('죽')
@@ -573,6 +583,86 @@ describe('영어 글', () => {
     expect(terms).toContain('타수')
     expect(terms).toContain('정확도')
     expect(result.getAllByRole('definition')[terms.indexOf('정확도')]!.textContent).toBe('100%')
+  })
+
+  test('결과 화면에 분당 타수와 함께 WPM이 덧붙어 보인다', () => {
+    const { type, advance } = setupEnglish()
+
+    type('Hi, ok')
+    advance(3_000)
+    type('!') // 마지막 '.' 자리의 오타
+
+    // 맞게 친 6글자, 3초(0.05분): 타수 6 ÷ 0.05 = 120, WPM 6 ÷ 5 ÷ 0.05 = 24
+    expect(resultRegion()!.querySelector('.keystrokes')!.textContent).toBe('120')
+    expect(resultRegion()!.querySelector('.wpm')!.textContent).toBe('24 WPM')
+    expect(resultValue('타수')).toBe('120 24 WPM')
+    expect(resultValue('정확도')).toBe('85.7%')
+    expect(resultValue('고친 오타')).toBe('0')
+    expect(resultValue('시간')).toBe('0:03')
+  })
+
+  test('치는 동안의 실시간 지표에는 WPM이 없다', () => {
+    const { type, advance } = setupEnglish()
+
+    type('H')
+    advance(1_000)
+
+    expect(metric('타수')).toBe('60')
+  })
+
+  test('그만둔 판의 부분 결과도 타수, WPM, 정확도, 고친 오타, 시간을 보여 준다', () => {
+    const { input, type, advance } = setupEnglish()
+
+    type('h')
+    fireEvent.keyDown(input, { key: 'Backspace' })
+    type('Hi')
+    advance(2_000)
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+    expect(within(resultRegion()!).getByText('부분 결과')).toBeDefined()
+    expect(resultValue('타수')).toBe('60 12 WPM') // 2글자를 2초 동안 맞게 쳤다
+    expect(resultValue('정확도')).toBe('100%')
+    expect(resultValue('고친 오타')).toBe('1')
+    expect(resultValue('시간')).toBe('0:02')
+  })
+
+  test('자주 틀린 글자는 목표 글자별 상위 5개이고, 대소문자를 나누며 공백은 이름으로 보인다', () => {
+    const { clock } = manualClock()
+    const pair = (expectedJamo: string) => ({ expectedJamo, typedJamo: 'x' })
+    render(
+      <Practice
+        source="a"
+        language="en"
+        clock={clock}
+        sessionTypoPairs={[...'AAAAA    aaa,,.b'].map(pair)}
+      />,
+    )
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+    fireEvent.input(input, { target: { value: 'a' }, data: 'a', inputType: 'insertText' })
+
+    const list = within(resultRegion()!).getByRole('region', { name: '자주 틀린 글자' })
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['A 5번', '공백 4번', 'a 3번', ', 2번', '. 1번'])
+  })
+
+  test('입력 없이 그만두면 결과가 없다는 안내만 보이고, 단축키는 같다', () => {
+    const { input } = setupEnglish()
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+    const region = within(resultRegion()!)
+    expect(region.getByText('친 글자가 없어 결과가 없습니다')).toBeDefined()
+    expect(region.queryAllByRole('term')).toEqual([])
+    expect(region.queryByText(/WPM/)).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(resultRegion()).toBeNull()
   })
 
   test('타이머와 5초 무입력 일시정지가 한국어와 같게 동작한다', () => {

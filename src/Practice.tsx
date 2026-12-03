@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import {
   applyInput,
+  correctCharCount,
   frequentJamo,
   resultOf,
   startAttempt,
+  wordsPerMinute,
   type AttemptInput,
   type AttemptResult,
   type AttemptState,
@@ -29,8 +31,14 @@ import {
 /** 실시간 지표와 무입력 일시정지를 확인하는 간격(ms) */
 const TICK_MS = 200
 
-/** 결과 화면에 보여 줄 자주 틀린 자모의 수 */
+/** 결과 화면에 보여 줄 자주 틀린 자모(영어는 자주 틀린 글자)의 수 */
 const FREQUENT_JAMO_LIMIT = 5
+
+/** 결과 화면에서 목표별로 센 오타의 이름. 한국어는 자모, 영어는 글자를 센다. */
+const FREQUENT_TITLES: Readonly<Record<Language, string>> = {
+  ko: '자주 틀린 자모',
+  en: '자주 틀린 글자',
+}
 
 interface PracticeState {
   /** 이 판의 원문. 처음부터 다시 할 때 쓴다. */
@@ -132,7 +140,7 @@ interface PracticeProps {
   /** 내장 글의 id. 붙여넣은 글은 null이다. */
   readonly textId?: string | null
   readonly language?: Language
-  /** 이번 세션에 끝나거나 그만둔 판들의 오타 쌍. 자주 틀린 자모를 여기서 센다. */
+  /** 이번 세션에 끝나거나 그만둔 같은 언어 판들의 오타 쌍. 자주 틀린 자모(글자)를 여기서 센다. */
   readonly sessionTypoPairs?: readonly TypoPair[]
   /** 판이 끝나거나 그만뒀을 때 결과를 받는다. 판마다 한 번 불린다. */
   readonly onEnd?: (result: AttemptResult) => void
@@ -352,7 +360,15 @@ export function Practice({
       )}
       {finished &&
         (started ? (
-          <Result result={result} frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)} />
+          <Result
+            result={result}
+            wpm={
+              result.language === 'en'
+                ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
+                : undefined
+            }
+            frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
+          />
         ) : (
           <EmptyResult />
         ))}
@@ -403,12 +419,30 @@ function formatTypingTime(ms: number): string {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 }
 
-/** 타수, 정확도, (고친 오타 수,) 실제로 친 시간을 이름과 값의 목록으로 쓴다. */
-function Metrics({ result, withFixedTypos }: { result: AttemptResult; withFixedTypos: boolean }) {
+/** 타수, 정확도, (고친 오타 수,) 실제로 친 시간을 이름과 값의 목록으로 쓴다. wpm이 있으면 타수에 작게 덧붙인다. */
+function Metrics({
+  result,
+  withFixedTypos,
+  wpm,
+}: {
+  result: AttemptResult
+  withFixedTypos: boolean
+  wpm?: number
+}) {
+  const keystrokes = Math.round(result.keystrokesPerMinute)
   return (
     <dl>
       <dt>타수</dt>
-      <dd>{Math.round(result.keystrokesPerMinute)}</dd>
+      <dd>
+        {wpm === undefined ? (
+          keystrokes
+        ) : (
+          <>
+            <span className="keystrokes">{keystrokes}</span>{' '}
+            <small className="wpm">{Math.round(wpm)} WPM</small>
+          </>
+        )}
+      </dd>
       <dt>정확도</dt>
       <dd>{percent.format(result.accuracy)}</dd>
       {withFixedTypos && (
@@ -448,14 +482,23 @@ function EmptyResult() {
 }
 
 /** 판이 끝나거나 그만뒀을 때의 결과 화면 */
-function Result({ result, frequent }: { result: AttemptResult; frequent: readonly JamoCount[] }) {
+function Result({
+  result,
+  wpm,
+  frequent,
+}: {
+  result: AttemptResult
+  /** 영어 결과에만 있다. */
+  wpm?: number
+  frequent: readonly JamoCount[]
+}) {
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
-      <Metrics result={result} withFixedTypos />
+      <Metrics result={result} withFixedTypos wpm={wpm} />
       {frequent.length > 0 && (
-        <section className="frequent-jamo" aria-label="자주 틀린 자모">
-          <h2>자주 틀린 자모</h2>
+        <section className="frequent-jamo" aria-label={FREQUENT_TITLES[result.language]}>
+          <h2>{FREQUENT_TITLES[result.language]}</h2>
           <ol>
             {frequent.map(({ jamo, count }) => (
               <li key={jamo}>

@@ -39,6 +39,26 @@ test('시작 통로로 지정한 영어 원문을 키보드로 끝까지 치면 
   const result = page.getByRole('region', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result.getByRole('definition').nth(1)).toHaveText('100%')
+  // 분당 타수는 크게, WPM은 그 옆에 작게 보인다.
+  const keystrokes = result.locator('.keystrokes')
+  const wpm = result.locator('.wpm')
+  await expect(keystrokes).toHaveText(/^\d+$/)
+  await expect(wpm).toHaveText(/^\d+ WPM$/)
+  const fontSize = (element: Element) => parseFloat(getComputedStyle(element).fontSize)
+  expect(await keystrokes.evaluate(fontSize)).toBeGreaterThan(await wpm.evaluate(fontSize))
+})
+
+test('영어 결과에는 자주 틀린 글자가 목표 글자별로 보이고, 공백은 이름으로 보인다', async ({
+  page,
+}) => {
+  await startEnglish(page)
+
+  await page.keyboard.type("it'sx") // 'I' 자리에 'i', 첫 공백 자리에 'x'
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '그만두기' }).click()
+
+  const frequent = page.getByRole('region', { name: '자주 틀린 글자' })
+  await expect(frequent.getByRole('listitem')).toHaveText(['I 1번', '공백 1번'])
 })
 
 test('대문자 자리에 소문자를 치면 오타로 표시되고 친 글자가 위에 보인다', async ({ page }) => {

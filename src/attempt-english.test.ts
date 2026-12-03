@@ -1,8 +1,10 @@
 import { describe, expect, test } from 'vitest'
 import {
   applyInput,
+  frequentJamo,
   resultOf,
   startAttempt,
+  typoPairsIn,
   wordsPerMinute,
   type AttemptInput,
   type AttemptState,
@@ -237,6 +239,32 @@ describe('Caps Lock 안내', () => {
     const state = applyInput(startAttempt('가'), { type: 'confirm', text: '가', capsLock: true }, 0)
 
     expect(state.capsLock).toBe(false)
+  })
+})
+
+describe('자주 틀린 글자', () => {
+  const korean = resultOf(applyInput(startAttempt('가'), confirm('나'), 0), {
+    ...at(1_000),
+    language: 'ko',
+  })
+  const english = resultOf(play('Aa b', [confirm('aAxb')]), at(1_000))
+
+  test('영어는 영어 결과의 오타 쌍만 모은다', () => {
+    expect(frequentJamo(typoPairsIn([korean, english], 'en'), 5)).toEqual([
+      { jamo: 'A', count: 1 },
+      { jamo: 'a', count: 1 },
+      { jamo: ' ', count: 1 },
+    ])
+  })
+
+  test('한국어는 한국어 결과의 오타 쌍만 모은다', () => {
+    expect(frequentJamo(typoPairsIn([english, korean], 'ko'), 5)).toEqual([{ jamo: 'ㄱ', count: 1 }])
+  })
+
+  test('같은 언어의 여러 결과를 합쳐 목표 글자별로 센다', () => {
+    expect(frequentJamo(typoPairsIn([english, korean, english], 'en'), 1)).toEqual([
+      { jamo: 'A', count: 2 },
+    ])
   })
 })
 
