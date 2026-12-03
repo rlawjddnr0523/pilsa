@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { App } from './App'
 import { builtinEnglishTexts } from './builtin-english-texts'
@@ -98,20 +98,18 @@ test('글 목록에는 고른 언어의 내장 글만 나온다', () => {
   expect(listedTitles()).toEqual(builtinTexts.map((text) => text.title))
 
   fireEvent.click(languageChoice('영어'))
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 
   expect(listedTitles()).toEqual(builtinEnglishTexts.map((text) => text.title))
 })
 
-test('영어를 고르면 영어 내장 글로 판이 시작되고 목록이 닫힌다', () => {
+test('영어를 고르면 영어 내장 글로 판이 시작되고 목록은 열린 채 남는다', () => {
   render(<App random={() => 0} />)
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice('영어'))
 
   expect(currentSource()).toBe(builtinEnglishTexts[0]!.source)
-  expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
   expect(languageChoice('영어').checked).toBe(true)
 })
 
@@ -124,10 +122,31 @@ test('영어를 고를 때 시작하는 글은 무작위로 고른다', () => {
   expect(currentSource()).toBe(builtinEnglishTexts.at(-1)!.source)
 })
 
-/** 글 목록을 열고 언어를 고른다. */
+test('언어를 고른 뒤 열린 목록에서도 입력과 일시정지는 기존 글 목록과 같다', () => {
+  render(<App random={() => 0} />)
+  clickTopButton('글 목록')
+  fireEvent.click(languageChoice('영어'))
+
+  // 새 판은 바로 칠 수 있다.
+  expect(document.activeElement).toBe(practiceInput())
+  expect(pauseGuide()).toBeNull()
+  type(builtinEnglishTexts[0]!.source[0]!)
+
+  // 목록의 단추로 포커스가 옮겨 가면 일시정지하고, 아무 키나 누르면 이어 한다.
+  const button = screen.getByRole('button', { name: '무작위로 시작' })
+  act(() => button.focus())
+  expect(pauseGuide()).not.toBeNull()
+  fireEvent.keyDown(button, { key: 'a' })
+  expect(document.activeElement).toBe(practiceInput())
+  expect(pauseGuide()).toBeNull()
+  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+})
+
+/** 글 목록을 열고 언어를 고른 뒤 목록을 닫는다. */
 function chooseLanguage(name: string) {
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice(name))
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 }
 
 function startRandom() {
@@ -172,8 +191,6 @@ test('영어에서 한국어를 다시 고르면 한국어 무작위 글로 돌�
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice('영어'))
-
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice('한국어'))
 
   expect(currentSource()).toBe(builtinTexts[0]!.source)
@@ -181,8 +198,7 @@ test('영어에서 한국어를 다시 고르면 한국어 무작위 글로 돌�
 
 test('영어 글을 끝까지 치면 타수와 정확도가 결과로 보인다', () => {
   render(<App random={() => 0} />)
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-  fireEvent.click(languageChoice('영어'))
+  chooseLanguage('영어')
 
   for (const char of builtinEnglishTexts[0]!.source) type(char)
 
