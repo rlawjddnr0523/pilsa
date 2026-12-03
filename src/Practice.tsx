@@ -34,10 +34,13 @@ const TICK_MS = 200
 /** 결과 화면에 보여 줄 자주 틀린 자모(영어는 자주 틀린 글자)의 수 */
 const FREQUENT_JAMO_LIMIT = 5
 
-/** 결과 화면에서 목표별로 센 오타의 이름. 한국어는 자모, 영어는 글자를 센다. */
-const FREQUENT_TITLES: Readonly<Record<Language, string>> = {
-  ko: '자주 틀린 자모',
-  en: '자주 틀린 글자',
+/** 언어에 따라 달라지는 결과 화면의 내용 */
+const RESULT_BY_LANGUAGE: Readonly<
+  Record<Language, { readonly frequentTitle: string; readonly showsWpm: boolean }>
+> = {
+  // 목표별로 센 오타의 이름. 한국어는 자모, 영어는 글자를 센다.
+  ko: { frequentTitle: '자주 틀린 자모', showsWpm: false },
+  en: { frequentTitle: '자주 틀린 글자', showsWpm: true },
 }
 
 interface PracticeState {
@@ -137,7 +140,7 @@ function useCellWidths(
 
 interface PracticeProps {
   readonly source: string
-  /** 내장 글의 id. 붙여넣은 글은 null이다. */
+  /** 내장 글의 id. 내장 글이 아니면(테스트 전용 시작 통로) null이다. */
   readonly textId?: string | null
   readonly language?: Language
   /** 이번 세션에 끝나거나 그만둔 같은 언어 판들의 오타 쌍. 자주 틀린 자모(글자)를 여기서 센다. */
@@ -363,7 +366,7 @@ export function Practice({
           <Result
             result={result}
             wpm={
-              result.language === 'en'
+              RESULT_BY_LANGUAGE[result.language].showsWpm
                 ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
                 : undefined
             }
@@ -492,13 +495,14 @@ function Result({
   wpm?: number
   frequent: readonly JamoCount[]
 }) {
+  const { frequentTitle } = RESULT_BY_LANGUAGE[result.language]
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
       <Metrics result={result} withFixedTypos wpm={wpm} />
       {frequent.length > 0 && (
-        <section className="frequent-jamo" aria-label={FREQUENT_TITLES[result.language]}>
-          <h2>{FREQUENT_TITLES[result.language]}</h2>
+        <section className="frequent-jamo" aria-label={frequentTitle}>
+          <h2>{frequentTitle}</h2>
           <ol>
             {frequent.map(({ jamo, count }) => (
               <li key={jamo}>

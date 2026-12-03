@@ -21,13 +21,19 @@ test('글 목록 위의 언어 선택에서 영어를 고르면 영어 내장 �
   await page.getByRole('button', { name: '글 목록' }).click()
   await expect(page.getByRole('radio', { name: '한국어' })).toBeChecked()
 
-  // 고르면 목록이 닫히므로 check()의 클릭 뒤 확인이 실패한다. click()을 쓴다.
-  await page.getByRole('radio', { name: '영어' }).click()
+  await page.getByRole('radio', { name: '영어' }).check()
 
   // 화면에는 3줄만 그려지므로 원문 앞부분만 비교한다.
   const firstWords = builtinEnglishTexts[0]!.source.split(' ').slice(0, 3).join(' ')
   await expect(page.locator('.source')).toContainText(firstWords)
-  await expect(page.getByRole('region', { name: '글 목록' })).toHaveCount(0)
+
+  // 목록은 열린 채 영어 글을 보여 주고, 새 판은 바로 칠 수 있다.
+  const list = page.getByRole('region', { name: '글 목록' })
+  await expect(list.getByRole('button', { name: builtinEnglishTexts[1]!.title })).toBeVisible()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  await page.keyboard.type(builtinEnglishTexts[0]!.source[0]!)
+  await expect(page.locator('.char').first()).toHaveAttribute('data-state', 'correct')
+  await expect(list).toBeVisible()
 })
 
 test('시작 통로로 지정한 영어 원문을 키보드로 끝까지 치면 타수와 정확도가 보인다', async ({ page }) => {

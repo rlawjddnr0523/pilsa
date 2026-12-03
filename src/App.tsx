@@ -83,14 +83,18 @@ export function App({
     [session.results, session.current.language],
   )
 
+  const startNew = (text: BuiltinText) => setSession((previous) => startText(text, previous))
+  const randomIn = (language: Language) =>
+    pickRandomTextIn(allTexts, language, session.playedIds, random)
+  /** 글을 골라 시작하면 목록을 닫는다. */
   const begin = (text: BuiltinText) => {
-    setSession((previous) => startText(text, previous))
+    startNew(text)
     setListOpen(false)
   }
-  const beginRandomIn = (language: Language) =>
-    begin(pickRandomTextIn(allTexts, language, session.playedIds, random))
   /** 지금 치는 글과 같은 언어의 무작위 글로 시작한다. */
-  const beginRandom = () => beginRandomIn(session.current.language)
+  const beginRandom = () => begin(randomIn(session.current.language))
+  /** 고른 언어의 무작위 글로 판을 새로 시작한다. 그 언어의 글을 고를 수 있게 목록은 열어 둔다. */
+  const changeLanguage = (language: Language) => startNew(randomIn(language))
 
   /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 내장 글이 아니면 세지 않는다. */
   const markPlayed = () => {
@@ -108,7 +112,7 @@ export function App({
       </button>
       {listOpen && (
         <>
-          <LanguageSelect value={session.current.language} onChange={beginRandomIn} />
+          <LanguageSelect value={session.current.language} onChange={changeLanguage} />
           <TextList
             texts={textsIn(allTexts, session.current.language)}
             onSelect={begin}
