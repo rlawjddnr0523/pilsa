@@ -4,10 +4,13 @@
 import type { ComposingStatus, TypoPair } from './attempt'
 import { canLeadTo, countKeystrokes, toJamo } from './hangul'
 import type { Language } from './language'
+import { isHangul, isScriptMismatch } from './script'
 
 export interface CharRules {
   /** 커서 자리의 목표 글자(target)와 그다음 글자(next)에 견준 조합 중 글자의 판정 */
   composingStatus(composing: string, target: string, next: string | undefined): ComposingStatus
+  /** 원문 글자 expected 자리에 들어온 typed가 한/영 불일치인지 */
+  isScriptMismatch(expected: string, typed: string): boolean
   /** 오타 하나(원문 글자 expected 자리에 typed를 확정)에서 나온 오타 쌍 */
   typoPairsOf(expected: string, typed: string): TypoPair[]
   /** 맞게 친 글자들의 타수(키 입력 수). Shift는 세지 않는다. */
@@ -18,6 +21,8 @@ export interface CharRules {
 const korean: CharRules = {
   composingStatus: (composing, target, next) =>
     canLeadTo(composing, target, next) ? 'neutral' : 'incorrect',
+  // 목표 글자와 입력이 한글/라틴으로 갈릴 때만이다. 공백, 숫자, 문장부호 자리는 보지 않는다.
+  isScriptMismatch,
   /**
    * 원문 글자와 실제로 친 글자를 초성, 중성, 종성 자리별로 견주어 틀린 자리마다 오타 쌍을 만든다.
    * 한글 음절이 아닌 글자는 글자 전체를 한 자리로 본다. 한쪽에만 있는 자리는 빈 문자열과 짝짓는다.
@@ -39,6 +44,8 @@ const korean: CharRules = {
 const english: CharRules = {
   // 영어 글에는 조합할 글자가 없다. 조합 중 글자가 생겼다면 목표 글자로 이어질 수 없다.
   composingStatus: (composing) => (composing === '' ? 'neutral' : 'incorrect'),
+  // 영어 글에서는 목표 글자가 숫자, 공백, 문장부호여도 한글이 들어오면 입력기가 한글 상태다.
+  isScriptMismatch: (_, typed) => isHangul(typed),
   typoPairsOf: (expected, typed) => [{ expectedJamo: expected, typedJamo: typed }],
   countKeystrokes: (text) => Array.from(text).length,
 }

@@ -3,7 +3,6 @@
 
 import { charRulesOf } from './char-rules'
 import { DEFAULT_LANGUAGE, type Language } from './language'
-import { isScriptMismatch } from './script'
 
 /**
  * 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력.
@@ -190,9 +189,10 @@ function clearMismatch(state: AttemptState): AttemptState {
 
 /** 입력된 글자 가운데 커서 자리부터 대응하는 원문 글자와 문자 체계가 다른 것이 있으면 참이다. */
 function hasScriptMismatch(state: AttemptState, text: string): boolean {
+  const rules = charRulesOf(state.language)
   return Array.from(text).some((typed, k) => {
     const expected = state.chars[state.cursor + k]?.expected
-    return expected !== undefined && isScriptMismatch(expected, typed)
+    return expected !== undefined && rules.isScriptMismatch(expected, typed)
   })
 }
 

@@ -196,6 +196,27 @@ describe('한/영 불일치', () => {
     expect(play('ab c', [confirm('a'), confirm('ㅠ'), confirm(' ')]).scriptMismatch).toBe(false)
     expect(play('ab c', [confirm('a'), compose('ㅠ'), confirm(' ')]).scriptMismatch).toBe(false)
   })
+
+  test.each([
+    ['숫자', '6'],
+    ['공백', ' '],
+    ['문장부호', ':'],
+  ])('%s 자리에서도 한글 입력은 불일치다', (_, target) => {
+    const source = `a${target}`
+
+    expect(play(source, [confirm('a'), compose('ㅁ')]).scriptMismatch).toBe(true)
+    expect(play(source, [confirm('a'), confirm('ㅁ')]).scriptMismatch).toBe(true)
+  })
+
+  test('첫 목표 글자가 숫자여도 한글 첫 입력은 무시되고 판은 시작하지 않는다', () => {
+    const start = startAttempt('3 cats', 'en')
+
+    expect(applyInput(start, confirm('ㅁ'), 0)).toEqual({ ...start, scriptMismatch: true })
+  })
+
+  test('숫자, 공백, 문장부호를 잘못 친 라틴 입력은 불일치가 아니다', () => {
+    expect(play('a 6:', [confirm('a'), confirm('x')]).scriptMismatch).toBe(false)
+  })
 })
 
 describe('Caps Lock 안내', () => {
