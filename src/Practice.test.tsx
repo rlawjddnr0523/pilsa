@@ -498,6 +498,43 @@ describe('영어 글', () => {
 
   const chars = () => Array.from(document.querySelectorAll<HTMLElement>('.source .char'))
 
+  const capsLockGuide = () => screen.queryByText('Caps Lock이 켜져 있습니다')
+
+  /** 키를 눌러 조합 없이 글자 하나를 넣는다. 키 이벤트가 Caps Lock 상태를 알린다. */
+  function typeKey(input: HTMLInputElement, char: string, capsLock: boolean) {
+    fireEvent.keyDown(input, { key: char, modifierCapsLock: capsLock })
+    fireEvent.input(input, { target: { value: char }, data: char, inputType: 'insertText' })
+  }
+
+  test('Caps Lock이 켜진 채 치면 안내가 뜨고 입력은 평소처럼 판정되며, 끄고 치면 사라진다', () => {
+    const { input } = setupEnglish()
+
+    typeKey(input, 'H', true)
+    typeKey(input, 'I', true)
+
+    expect(capsLockGuide()).not.toBeNull()
+    expect(chars().map((char) => char.dataset.state).slice(0, 3)).toEqual([
+      'correct',
+      'incorrect',
+      'pending',
+    ])
+
+    typeKey(input, ',', false)
+
+    expect(capsLockGuide()).toBeNull()
+  })
+
+  test('첫 입력이 한글이면 한/영 안내가 뜨고 입력은 무시되며 타이머도 시작하지 않는다', () => {
+    const { type, advance } = setupEnglish()
+
+    type('ㅗ')
+    advance(3_000)
+
+    expect(mismatchGuide()).not.toBeNull()
+    expect(chars()[0]!.dataset.state).toBe('pending')
+    expect(metric('시간')).toBe('0:00')
+  })
+
   test('확정된 글자마다 원문 글자가 맞음/틀림으로 바뀌고 커서가 넘어간다', () => {
     const { type } = setupEnglish()
 

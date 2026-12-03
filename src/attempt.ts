@@ -5,8 +5,11 @@ import { charRulesOf } from './char-rules'
 import { DEFAULT_LANGUAGE, type Language } from './language'
 import { isScriptMismatch } from './script'
 
-/** 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력. */
-export type AttemptInput =
+/**
+ * 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력.
+ * capsLock은 입력이 들어올 때 Caps Lock이 켜져 있었는지다. 브라우저가 알려 주지 않았으면 없다.
+ */
+export type AttemptInput = (
   /** 조합 중 글자가 바뀌었다. 빈 문자열이면 조합 중 글자가 없다. */
   | { readonly type: 'compose'; readonly text: string }
   /** 글자가 확정됐다. 한 번에 여러 글자가 확정될 수 있다. */
@@ -15,6 +18,7 @@ export type AttemptInput =
   | { readonly type: 'delete' }
   /** 조합 중이 아닐 때 원문의 직전 공백 이후를 지운다. 커서 바로 앞이 공백이면 그 공백과 앞 단어를 지운다. */
   | { readonly type: 'deleteWord' }
+) & { readonly capsLock?: boolean }
 
 export type CharStatus = 'pending' | 'correct' | 'incorrect'
 
@@ -59,6 +63,8 @@ export interface AttemptState {
   readonly finishedAt: number | null
   /** 마지막 입력이 한/영 불일치였는지. 참이면 "한/영 전환을 확인하세요" 안내를 띄운다. */
   readonly scriptMismatch: boolean
+  /** 영어 글에서 마지막으로 Caps Lock 상태를 알린 입력 때 Caps Lock이 켜져 있었는지. 참이면 "Caps Lock이 켜져 있습니다" 안내를 띄운다. */
+  readonly capsLock: boolean
 }
 
 /**
@@ -119,11 +125,25 @@ export function startAttempt(source: string, language: Language = DEFAULT_LANGUA
     startedAt: null,
     finishedAt: null,
     scriptMismatch: false,
+    capsLock: false,
   }
 }
 
 export function applyInput(state: AttemptState, event: AttemptInput, at: number): AttemptState {
   if (state.finishedAt !== null) return state
+  return judge(withCapsLock(state, event.capsLock), event, at)
+}
+
+/**
+ * Caps Lock 안내는 영어 글에서만 쓴다. 입력 자체는 Caps Lock과 상관없이 판정한다.
+ * 상태를 모르는 입력(undefined)은 안내를 바꾸지 않는다.
+ */
+function withCapsLock(state: AttemptState, capsLock: boolean | undefined): AttemptState {
+  if (state.language !== 'en' || capsLock === undefined || capsLock === state.capsLock) return state
+  return { ...state, capsLock }
+}
+
+function judge(state: AttemptState, event: AttemptInput, at: number): AttemptState {
   if (event.type === 'delete') return clearMismatch(deleteBack(state, state.cursor - 1))
   if (event.type === 'deleteWord') {
     return clearMismatch(deleteBack(state, wordStart(state.chars, state.cursor)))

@@ -6,8 +6,20 @@ import type { AttemptInput } from './attempt'
 /** 입력란에 어댑터를 붙인다. 돌려받은 함수를 부르면 뗀다. */
 export function attachInputAdapter(
   input: HTMLInputElement,
-  emit: (event: AttemptInput) => void,
+  emitInput: (event: AttemptInput) => void,
 ): () => void {
+  // 마지막 keydown 때 Caps Lock이 켜져 있었는지. 브라우저는 키 이벤트로 Caps Lock 상태를 알려 준다.
+  let capsLock = false
+  // 판 쪽에 마지막으로 알린 Caps Lock 상태
+  let reportedCapsLock = false
+
+  // 판 쪽에는 Caps Lock이 켜져 있을 때와 꺼진 직후에만 그 상태를 붙여 알린다. 그 밖에는 바뀐 것이 없다.
+  function emit(event: AttemptInput) {
+    const report = capsLock || reportedCapsLock
+    reportedCapsLock = capsLock
+    emitInput(report ? { ...event, capsLock } : event)
+  }
+
   let composing = false
   let composingText = ''
   // 마지막 키를 Cmd, Ctrl, Alt와 함께 눌렀는지. 그 키에서 시작된 글자는 판 입력으로 받지 않는다.
@@ -17,6 +29,7 @@ export function attachInputAdapter(
 
   function onKeyDown(event: KeyboardEvent) {
     modifiedKey = event.metaKey || event.ctrlKey || event.altKey
+    capsLock = event.getModifierState('CapsLock')
     // 조합 중 Backspace는 OS 입력기가 조합 중 글자를 지운다. Safari는 조합 중 keydown을 keyCode 229로 알린다.
     const imeHandles = composing || event.isComposing || event.keyCode === 229
     if (event.key === 'Backspace' && !event.metaKey && !imeHandles) {

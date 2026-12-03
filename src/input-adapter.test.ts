@@ -192,6 +192,49 @@ describe('영어 글자 입력 (조합 없음)', () => {
   })
 })
 
+describe('Caps Lock 상태 전달', () => {
+  /** keydown 뒤에 조합 없이 글자 하나를 넣는다. 브라우저는 keydown으로 Caps Lock 상태를 알린다. */
+  function typeKey(char: string, capsLock: boolean) {
+    fireEvent.keyDown(input, { key: char, modifierCapsLock: capsLock })
+    fireEvent.input(input, {
+      target: { value: input.value + char },
+      data: char,
+      inputType: 'insertText',
+      isComposing: false,
+    })
+  }
+
+  test('Caps Lock이 켜진 채 친 글자는 Caps Lock이 켜져 있었다고 알린다', () => {
+    typeKey('A', true)
+    typeKey('B', true)
+
+    expect(received).toEqual([
+      { type: 'confirm', text: 'A', capsLock: true },
+      { type: 'confirm', text: 'B', capsLock: true },
+    ])
+  })
+
+  test('Caps Lock을 끄고 처음 들어온 입력은 꺼졌다고 알리고, 그 뒤로는 알리지 않는다', () => {
+    typeKey('A', true)
+    fireEvent.keyDown(input, { key: 'Backspace', modifierCapsLock: false })
+    typeKey('a', false)
+
+    expect(received).toEqual([
+      { type: 'confirm', text: 'A', capsLock: true },
+      { type: 'delete', capsLock: false },
+      { type: 'confirm', text: 'a' },
+    ])
+  })
+
+  test('입력기가 한글 상태일 때의 조합 중 글자에도 Caps Lock 상태를 알린다', () => {
+    const ime = fakeIme(input, 'chrome')
+    fireEvent.keyDown(input, { key: 'Process', keyCode: 229, modifierCapsLock: true })
+    ime.compose('ㅗ')
+
+    expect(received).toEqual([{ type: 'compose', text: 'ㅗ', capsLock: true }])
+  })
+})
+
 describe('지우기', () => {
   test('조합 중이 아닐 때 Backspace는 지우기가 된다', () => {
     const notCancelled = fireEvent.keyDown(input, { key: 'Backspace' })
