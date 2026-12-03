@@ -99,6 +99,22 @@ main {
   margin: 0;
 }
 
+/* 영어 결과: 분당 타수는 크게, 덧붙이는 WPM은 작게 */
+.result .keystrokes {
+  font-size: 2rem;
+  font-weight: bold;
+}
+
+.result .wpm {
+  font-size: 0.875rem;
+  opacity: 0.7;
+}
+
+/* 큰 타수와 다른 항목의 이름이 같은 밑선에 놓인다. */
+.result dl:has(.keystrokes) {
+  align-items: baseline;
+}
+
 .result-partial {
   font-weight: bold;
   color: var(--incorrect);

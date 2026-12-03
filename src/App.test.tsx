@@ -277,6 +277,43 @@ test('결과 화면의 Enter는 다음 무작위 글을 시작한다', () => {
   expect(currentSource()).toBe(builtinTexts[1]!.source)
 })
 
+/** 지금 판을 그만둬 부분 결과를 본다. */
+function quit() {
+  fireEvent.keyDown(practiceInput(), { key: 'Escape' })
+  fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+}
+
+const listItems = (name: string) =>
+  within(screen.getByRole('region', { name }))
+    .getAllByRole('listitem')
+    .map((item) => item.textContent)
+
+test('자주 틀린 글자와 자모는 지금 친 글과 같은 언어의 결과만 모아 센다', () => {
+  render(<App random={() => 0} />)
+  // 한국어 글의 첫 글자 자리에 다른 음절을 치고 그만둔다.
+  const koreanFirst = Array.from(builtinTexts[0]!.source)[0]!
+  const koreanTypo = koreanFirst === '뷁' ? '꿹' : '뷁'
+  type(koreanTypo)
+  quit()
+  const koreanItems = listItems('자주 틀린 자모')
+
+  chooseLanguage('영어')
+  const first = builtinEnglishTexts[0]!.source[0]!
+  type(first === 'z' ? 'q' : 'z')
+  quit()
+
+  expect(listItems('자주 틀린 글자')).toEqual([`${first} 1번`])
+
+  // 한국어로 돌아와 같은 오타를 내면, 영어 오타는 섞이지 않고 한국어 결과끼리만 두 번이 된다.
+  chooseLanguage('한국어')
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(screen.getByRole('button', { name: builtinTexts[0]!.title }))
+  type(koreanTypo)
+  quit()
+
+  expect(listItems('자주 틀린 자모')).toEqual(koreanItems.map((item) => item!.replace('1번', '2번')))
+})
+
 test('자주 틀린 자모는 이번 세션에 친 판들의 오타 쌍 전체에서 센다', () => {
   render(<App random={() => 0} />)
   // 첫 글자의 중성만 바꿔 친다. 오타 쌍은 (원래 중성 → 바꾼 중성) 하나다.

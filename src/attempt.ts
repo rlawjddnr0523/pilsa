@@ -217,9 +217,18 @@ function deleteBack(state: AttemptState, from: number): AttemptState {
   return { ...state, chars, cursor: start, fixedTypoCount }
 }
 
+function correctChars(state: AttemptState): AttemptChar[] {
+  return state.chars.filter((char) => char.status === 'correct')
+}
+
+/** 지금 맞게 쳐 둔 글자 수. WPM을 구하는 데 쓴다. */
+export function correctCharCount(state: AttemptState): number {
+  return correctChars(state).length
+}
+
 /** 판의 결과. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. */
 export function resultOf(state: AttemptState, context: ResultContext): AttemptResult {
-  const correct = state.chars.filter((char) => char.status === 'correct')
+  const correct = correctChars(state)
   const minutes = context.typingMs / 60_000
   const keystrokes = charRulesOf(state.language).countKeystrokes(
     correct.map((char) => char.expected).join(''),
@@ -245,8 +254,19 @@ export function wordsPerMinute(correctChars: number, typingMs: number): number {
 }
 
 /**
+ * 결과 가운데 language 언어의 것에서만 오타 쌍을 모은다.
+ * 한국어의 오타 쌍은 자모, 영어의 오타 쌍은 글자라서 섞어 세지 않는다.
+ */
+export function typoPairsIn(results: readonly AttemptResult[], language: Language): TypoPair[] {
+  return results
+    .filter((result) => result.language === language)
+    .flatMap((result) => result.typoPairs)
+}
+
+/**
  * 오타 쌍을 목표 자모별로 세어 많이 틀린 자모부터 limit개를 돌려준다. 같은 횟수면 먼저 틀린 자모가 앞선다.
  * 목표 자모가 없는 쌍(원문에 없는 자모를 더 친 것)은 세지 않는다.
+ * 영어의 오타 쌍은 목표 자리에 글자 하나를 담으므로, 영어에서는 목표 글자별로 센 자주 틀린 글자가 된다.
  */
 export function frequentJamo(pairs: readonly TypoPair[], limit: number): JamoCount[] {
   const counts = new Map<string, number>()

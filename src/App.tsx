@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import type { AttemptResult } from './attempt'
+import { typoPairsIn, type AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
 import { builtinEnglishTexts } from './builtin-english-texts'
@@ -77,9 +77,10 @@ export function App({
     ),
   )
   const [listOpen, setListOpen] = useState(false)
+  /** 지금 치는 글과 같은 언어의 결과에서 나온 오타 쌍 */
   const sessionTypoPairs = useMemo(
-    () => session.results.flatMap((result) => result.typoPairs),
-    [session.results],
+    () => typoPairsIn(session.results, session.current.language),
+    [session.results, session.current.language],
   )
 
   const begin = (text: BuiltinText) => {
