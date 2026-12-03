@@ -316,9 +316,18 @@ export function Practice({
         autoCapitalize="off"
         spellCheck={false}
       />
-      {attempt.scriptMismatch && !finished && (
-        <div className="script-mismatch" role="alert">
-          한/영 전환을 확인하세요
+      {!finished && (
+        <div className="input-notices">
+          {attempt.scriptMismatch && (
+            <div className="script-mismatch" role="alert">
+              한/영 전환을 확인하세요
+            </div>
+          )}
+          {attempt.capsLock && (
+            <div className="caps-lock" role="alert">
+              Caps Lock이 켜져 있습니다
+            </div>
+          )}
         </div>
       )}
       {paused && (

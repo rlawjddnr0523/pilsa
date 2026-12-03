@@ -160,6 +160,86 @@ describe('결과', () => {
   })
 })
 
+describe('한/영 불일치', () => {
+  test('첫 입력이 한글이면 그 입력은 무시되고 안내 신호만 내며 판은 시작하지 않는다', () => {
+    const start = startAttempt('Hi', 'en')
+    const state = applyInput(start, confirm('호'), 0)
+
+    expect(state).toEqual({ ...start, scriptMismatch: true })
+  })
+
+  test('첫 입력의 한글 조합 중 글자도 무시되고 안내 신호를 낸다', () => {
+    const start = startAttempt('Hi', 'en')
+    const state = applyInput(start, compose('ㅗ'), 0)
+
+    expect(state).toEqual({ ...start, scriptMismatch: true })
+  })
+
+  test('판 중간에 들어온 한글은 오타가 되고 안내 신호를 낸다', () => {
+    const state = play('Hi', [confirm('H'), confirm('ㅑ')])
+
+    expect(statuses(state)).toEqual(['correct', 'incorrect'])
+    expect(state.scriptMismatch).toBe(true)
+  })
+
+  test('판 중간의 한글 조합 중 글자도 확정 전에 안내 신호를 낸다', () => {
+    const state = play('Hi', [confirm('H'), compose('ㅑ')])
+
+    expect(state.scriptMismatch).toBe(true)
+    expect(state.composingStatus).toBe('incorrect')
+  })
+
+  test('불일치가 아닌 다음 입력이 들어오면 안내 신호가 사라진다', () => {
+    expect(play('ab c', [confirm('ㅁ'), confirm('a')]).scriptMismatch).toBe(false)
+    expect(play('ab c', [confirm('a'), confirm('ㅠ'), confirm(' ')]).scriptMismatch).toBe(false)
+    expect(play('ab c', [confirm('a'), compose('ㅠ'), confirm(' ')]).scriptMismatch).toBe(false)
+  })
+})
+
+describe('Caps Lock 안내', () => {
+  test('Caps Lock이 켜진 채 들어온 입력은 안내 신호를 내고, 입력은 평소처럼 판정된다', () => {
+    const state = play('Ab', [{ type: 'confirm', text: 'A', capsLock: true }])
+
+    expect(state.capsLock).toBe(true)
+    expect(statuses(state)).toEqual(['correct', 'pending'])
+    expect(state.startedAt).toBe(0)
+  })
+
+  test('Caps Lock이 켜져 있어 틀린 대소문자는 오타다', () => {
+    const state = play('ab', [{ type: 'confirm', text: 'A', capsLock: true }])
+
+    expect(statuses(state)).toEqual(['incorrect', 'pending'])
+  })
+
+  test('Caps Lock이 꺼진 상태의 입력이 들어오면 안내 신호가 사라진다', () => {
+    const state = play('abc', [
+      { type: 'confirm', text: 'A', capsLock: true },
+      { type: 'delete', capsLock: false },
+    ])
+
+    expect(state.capsLock).toBe(false)
+  })
+
+  test('Caps Lock 상태를 모르는 입력은 안내 신호를 바꾸지 않는다', () => {
+    const state = play('abc', [{ type: 'confirm', text: 'A', capsLock: true }, confirm('b')])
+
+    expect(state.capsLock).toBe(true)
+  })
+
+  test('무시된 첫 입력(한/영 불일치)도 Caps Lock 상태는 알린다', () => {
+    const state = play('ab', [{ type: 'compose', text: 'ㅁ', capsLock: true }])
+
+    expect(state.capsLock).toBe(true)
+    expect(state.startedAt).toBeNull()
+  })
+
+  test('한국어 글에서는 Caps Lock 안내 신호를 내지 않는다', () => {
+    const state = applyInput(startAttempt('가'), { type: 'confirm', text: '가', capsLock: true }, 0)
+
+    expect(state.capsLock).toBe(false)
+  })
+})
+
 describe('WPM', () => {
   test('맞게 친 글자 수 ÷ 5 ÷ 실제로 친 시간(분)이다', () => {
     expect(wordsPerMinute(300, 60_000)).toBe(60)

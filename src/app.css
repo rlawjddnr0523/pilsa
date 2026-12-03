@@ -157,10 +157,13 @@ main {
 }
 
 /* 한/영 불일치 안내. 원문 아래에 띄워 원문 자리가 흔들리지 않게 한다. */
-.script-mismatch {
+/* 입력 안내(한/영 불일치, Caps Lock). 둘이 함께 뜨면 나란히 놓는다. */
+.input-notices {
   position: absolute;
   top: 100%;
   left: 0;
+  display: flex;
+  gap: 1rem;
   font-size: 0.875rem;
   color: var(--incorrect);
 }

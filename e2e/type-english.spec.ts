@@ -59,6 +59,35 @@ test('대문자 자리에 소문자를 치면 오타로 표시되고 친 글자�
   await expect(first).toHaveAttribute('data-state', 'correct')
 })
 
+test('입력기가 한글 상태이면 조합 중 글자에서 한/영 안내가 뜨고, 영문으로 치면 사라진다', async ({
+  page,
+}) => {
+  await startEnglish(page)
+  const cdp = await page.context().newCDPSession(page)
+  const mismatch = page.getByText('한/영 전환을 확인하세요')
+  const first = page.locator('.char').first()
+
+  // 첫 입력: OS 한글 입력기처럼 조합 중 글자를 보낸다. 확정 전에도 안내가 뜬다.
+  await cdp.send('Input.imeSetComposition', { text: 'ㅑ', selectionStart: 1, selectionEnd: 1 })
+  await expect(mismatch).toBeVisible()
+  // 확정돼도 첫 입력은 무시되고 판은 시작하지 않는다.
+  await cdp.send('Input.insertText', { text: 'ㅑ' })
+  await expect(mismatch).toBeVisible()
+  await expect(first).toHaveAttribute('data-state', 'pending')
+  await expect(first).toHaveAttribute('data-cursor')
+
+  await page.keyboard.type('It')
+  await expect(mismatch).toHaveCount(0)
+  await expect(first).toHaveAttribute('data-state', 'correct')
+
+  // 판 중간의 한글은 오타가 되고 안내가 뜬다. 원문 'a' 자리에 'ㅁ'을 친다.
+  await page.keyboard.type("'s ")
+  await cdp.send('Input.imeSetComposition', { text: 'ㅁ', selectionStart: 1, selectionEnd: 1 })
+  await cdp.send('Input.insertText', { text: 'ㅁ' })
+  await expect(mismatch).toBeVisible()
+  await expect(page.locator('.char').nth(5)).toHaveAttribute('data-state', 'incorrect')
+})
+
 test('영어 글에서도 Esc 메뉴와 단어 지우기가 동작한다', async ({ page }) => {
   await startEnglish(page)
 
