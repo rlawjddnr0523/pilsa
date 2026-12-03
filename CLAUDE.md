@@ -19,6 +19,10 @@
 
 `progress.md`라도 이슈 목록, 담당, 선후 관계, 진행 단계의 정의를 바꾸는 것은 예외가 아니다. 승인을 받는다.
 
+## 배포
+
+`main`에 푸시하면 GitHub Pages에 배포된다(`.github/workflows/deploy.yml`). `main`을 푸시하기 전에 배포된다고 알리고 확인받는다.
+
 ## Agent skills
 
 ### Issue tracker
@@ -32,3 +36,7 @@
 ### Domain docs
 
 single-context: 루트의 `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.md`.
+
+### Implement spec
+
+`implement-spec`을 실행하거나 구현 서브에이전트를 맡기기 전에 `docs/agents/implement-spec.md`를 읽는다.

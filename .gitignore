@@ -1,4 +1,4 @@
-node_modules/
+node_modules
 dist/
 test-results/
 playwright-report/
@@ -7,5 +7,6 @@ playwright-report/
 .idea/
 .claude/settings.local.json
 .claude/.cc-writes/
+.claude/worktrees/
 .agents/
 .claude/skills
