@@ -6,11 +6,14 @@ import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { DEFAULT_LANGUAGE, type Language } from './language'
 import { LanguageSelect } from './LanguageSelect'
-import { pickRandomText } from './pick-text'
+import { pickRandomTextIn, textsIn } from './pick-text'
 import { joinLines } from './reflow'
 import { Practice } from './Practice'
 import { TextList } from './TextList'
 import type { TestEntry } from './test-entry'
+
+/** 두 언어의 내장 글 전부. 목록과 무작위 선택은 여기서 고른 언어의 글만 쓴다. */
+const allTexts: readonly BuiltinText[] = [...builtinTexts, ...builtinEnglishTexts]
 
 interface Session {
   /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면(테스트 전용 시작 통로) textId는 null이다. */
@@ -68,7 +71,8 @@ export function App({
     startText(
       testEntry
         ? { id: null, ...testEntry }
-        : pickRandomText(builtinTexts, new Set(), random),
+        : // 사이트를 열면 한국어 무작위 글로 시작한다.
+          pickRandomTextIn(allTexts, 'ko', new Set(), random),
       emptySession,
     ),
   )
@@ -82,10 +86,10 @@ export function App({
     setSession((previous) => startText(text, previous))
     setListOpen(false)
   }
-  const beginRandom = () => begin(pickRandomText(builtinTexts, session.playedIds, random))
-  // 언어별 글 목록과 무작위 선택은 이슈 05에서 한다. 그때까지 영어는 내장 영어 글의 첫 편으로 시작한다.
-  const beginLanguage = (language: Language) =>
-    language === 'en' ? begin(builtinEnglishTexts[0]!) : beginRandom()
+  const beginRandomIn = (language: Language) =>
+    begin(pickRandomTextIn(allTexts, language, session.playedIds, random))
+  /** 지금 치는 글과 같은 언어의 무작위 글로 시작한다. */
+  const beginRandom = () => beginRandomIn(session.current.language)
 
   /** 첫 유효 입력이 들어온 글이 내장 글이면 친 글로 센다. 내장 글이 아니면 세지 않는다. */
   const markPlayed = () => {
@@ -103,9 +107,9 @@ export function App({
       </button>
       {listOpen && (
         <>
-          <LanguageSelect value={session.current.language} onChange={beginLanguage} />
+          <LanguageSelect value={session.current.language} onChange={beginRandomIn} />
           <TextList
-            texts={builtinTexts}
+            texts={textsIn(allTexts, session.current.language)}
             onSelect={begin}
             onRandom={beginRandom}
           />

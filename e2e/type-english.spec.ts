@@ -13,6 +13,10 @@ async function startEnglish(page: Page) {
 }
 
 test('글 목록 위의 언어 선택에서 영어를 고르면 영어 내장 글로 판이 시작된다', async ({ page }) => {
+  // 영어 글은 무작위로 고른다. 난수를 고정해 첫 편이 나오게 한다.
+  await page.addInitScript(() => {
+    Math.random = () => 0
+  })
   await page.goto('/')
   await page.getByRole('button', { name: '글 목록' }).click()
   await expect(page.getByRole('radio', { name: '한국어' })).toBeChecked()

@@ -86,6 +86,23 @@ test('글 목록 위에 언어 선택이 있고, 열었을 때는 한국어가 �
   expect(selector.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
+const listedTitles = () =>
+  within(screen.getByRole('region', { name: '글 목록' }))
+    .getAllByRole('row')
+    .slice(1) // 머리행
+    .map((row) => within(row).getAllByRole('cell')[0]!.textContent)
+
+test('글 목록에는 고른 언어의 내장 글만 나온다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  expect(listedTitles()).toEqual(builtinTexts.map((text) => text.title))
+
+  fireEvent.click(languageChoice('영어'))
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+
+  expect(listedTitles()).toEqual(builtinEnglishTexts.map((text) => text.title))
+})
+
 test('영어를 고르면 영어 내장 글로 판이 시작되고 목록이 닫힌다', () => {
   render(<App random={() => 0} />)
 
@@ -96,6 +113,59 @@ test('영어를 고르면 영어 내장 글로 판이 시작되고 목록이 닫
   expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   expect(languageChoice('영어').checked).toBe(true)
+})
+
+test('영어를 고를 때 시작하는 글은 무작위로 고른다', () => {
+  render(<App random={() => 0.999} />)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('영어'))
+
+  expect(currentSource()).toBe(builtinEnglishTexts.at(-1)!.source)
+})
+
+/** 글 목록을 열고 언어를 고른다. */
+function chooseLanguage(name: string) {
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice(name))
+}
+
+function startRandom() {
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+}
+
+test('영어의 무작위로 시작은 영어 글에서 고르고, 입력을 시작한 영어 글은 뺀다', () => {
+  render(<App random={() => 0} />)
+  chooseLanguage('영어')
+  startRandom()
+  expect(currentSource()).toBe(builtinEnglishTexts[0]!.source)
+
+  type(builtinEnglishTexts[0]!.source[0]!)
+  startRandom()
+
+  expect(currentSource()).toBe(builtinEnglishTexts[1]!.source)
+})
+
+test('영어 글을 쳐도 한국어 무작위 선택은 달라지지 않는다', () => {
+  render(<App random={() => 0} />)
+  chooseLanguage('영어')
+  type(builtinEnglishTexts[0]!.source[0]!)
+
+  chooseLanguage('한국어')
+
+  expect(currentSource()).toBe(builtinTexts[0]!.source)
+})
+
+test('영어 결과 화면의 Enter는 다음 영어 무작위 글을 시작한다', () => {
+  render(<App random={() => 0} />)
+  chooseLanguage('영어')
+  for (const char of builtinEnglishTexts[0]!.source) type(char)
+
+  fireEvent.keyDown(practiceInput(), { key: 'Enter' })
+
+  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expect(currentSource()).toBe(builtinEnglishTexts[1]!.source)
 })
 
 test('영어에서 한국어를 다시 고르면 한국어 무작위 글로 돌아온다', () => {
