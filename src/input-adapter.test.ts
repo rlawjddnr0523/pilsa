@@ -443,6 +443,15 @@ describe('Enter', () => {
     expect(received).toEqual([])
   })
 
+  test('눌린 채 반복되는 Enter는 판 입력으로 바꾸지 않는다', () => {
+    takeEnter()
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+
+    expect(received).toEqual([{ type: 'confirm', text: '\n' }])
+  })
+
   test('Caps Lock이 켜진 채 친 Enter도 Caps Lock 상태를 알린다', () => {
     takeEnter()
 

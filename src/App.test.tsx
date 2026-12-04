@@ -522,6 +522,17 @@ test('입력을 시작한 C 글은 C 무작위에서만 빠지고, Java는 따�
   expectCodeText(builtinCTexts[1]!)
 })
 
+test('코드 결과 화면의 Enter를 누른 채 있어도, 다음 글에 반복 Enter가 들어가지 않는다', () => {
+  render(<App random={() => 0} testEntry={{ source: 'ab', language: 'c' }} />)
+  type('ab')
+
+  fireEvent.keyDown(practiceInput(), { key: 'Enter' })
+  fireEvent.keyDown(practiceInput(), { key: 'Enter', repeat: true })
+
+  expectCodeText(builtinCTexts[0]!)
+  expect(document.querySelectorAll('.char[data-state="incorrect"]')).toHaveLength(0)
+})
+
 test.each([
   ['C', builtinCTexts],
   ['Java', builtinJavaTexts],
