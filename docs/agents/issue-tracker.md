@@ -10,7 +10,7 @@ Issues and specs for this repo live as markdown files in `.scratch/`.
 - Triage state is recorded as a `Status:` line near the top of each issue file (see `triage-labels.md` for the role strings)
 - Comments and conversation history append to the bottom of the file under a `## Comments` heading
 - Work state is tracked in `.scratch/<feature-slug>/progress.md`, which defines the states (`선행 대기`, `작업 가능`, `작업 중`, `테스트 중`, `병합됨`, `리뷰 중`, `디버깅 중`, `사용자 대기`, `완료`). Whenever an issue's state changes, update its row and add a line to the 진행 기록 log
-- `병합됨`: 통합 브랜치에 병합됐고 전체 리뷰를 기다린다. 선행 이슈가 `병합됨`이면 다음 이슈를 시작할 수 있다. 리뷰를 통과하면 `완료`다
+- `병합됨`: 통합 브랜치에 병합됐고 전체 리뷰를 기다린다. 선행 이슈가 `병합됨`이면 다음 이슈를 시작할 수 있다. 리뷰와 PR의 CI(E2E 포함)를 통과하면 `완료`다
 
 ## When a skill says "publish to the issue tracker"
 
