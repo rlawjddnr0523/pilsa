@@ -934,15 +934,122 @@ describe('코드 글', () => {
     expect(shownLines()[1]!.textContent).toBe('')
   })
 
-  test('Tab 다음 Enter는 한국어 글처럼 처음부터 다시 한다', () => {
-    const { input, type, ended } = setupCode('ab')
+  test('치는 중의 Tab은 포커스를 옮기지 않고 아무 일도 하지 않으며, 이어 누른 Enter는 판 입력이다', () => {
+    const { input, type } = setupCode('a\nb')
+    type('a')
+
+    const notPrevented = fireEvent.keyDown(input, { key: 'Tab' })
+
+    expect(notPrevented).toBe(false)
+    expect(countByState('correct')).toBe(1)
+    expect(cursorIndex()).toBe(1)
+
+    type('\n')
+
+    expect(charAt(1).getAttribute('data-state')).toBe('correct')
+    expect(countByState('correct')).toBe(2)
+  })
+
+  test('Esc 메뉴가 열린 상태에서 Tab 다음 Enter는 처음부터 다시 하고, 그 Enter는 판 입력이 아니다', () => {
+    const { input, type, ended } = setupCode('a\nb')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    expect(menu()).not.toBeNull()
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(menu()).toBeNull()
+    expect(countByState('pending')).toBe(3)
+    expect(cursorIndex()).toBe(0)
+    expect(ended).toHaveLength(0)
+  })
+
+  test('치는 중에는 입력란이 포커스를 잃은 상태에서 Tab 다음 Enter를 눌러도 처음부터 다시 하지 않는다', () => {
+    const { input, type } = setupCode()
+    type('a')
+    fireEvent.blur(input)
+    input.blur()
+
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(false)
+    expect(guide()).not.toBeNull() // Tab은 이어 하지도 않는다
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+
+    expect(countByState('correct')).toBe(1)
+    expect(guide()).toBeNull()
+    expect(document.activeElement).toBe(input)
+  })
+
+  test('Tab 다음의 Enter로 판이 끝나면 처음부터 다시 하지 않고 결과가 남는다', () => {
+    const { input, type, nexts } = setupCode('a\n')
+    input.addEventListener('keydown', () => flushSync(() => {}))
     type('a')
 
     fireEvent.keyDown(input, { key: 'Tab' })
     fireEvent.keyDown(input, { key: 'Enter' })
 
+    expect(resultRegion()).not.toBeNull()
+    expect(nexts).toHaveLength(0)
+  })
+
+  test('결과 화면에서 Tab 다음 Enter는 같은 글을 처음부터 다시 한다', () => {
+    const { input, type, nexts } = setupCode('ab')
+    type('ab')
+
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(false)
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(resultRegion()).toBeNull()
     expect(countByState('pending')).toBe(2)
-    expect(ended).toHaveLength(0) // 다시 시작하는 Enter는 판 입력이 아니다
+    expect(nexts).toHaveLength(0)
+  })
+
+  test('Esc 메뉴의 이어 하기를 누르면 이어 하고, 그 뒤의 Tab 다음 Enter는 다시 판 입력이다', () => {
+    const { input, type } = setupCode('a\nb')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.click(screen.getByRole('button', { name: '이어 하기' }))
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(menu()).toBeNull()
+    expect(countByState('correct')).toBe(2)
+  })
+
+  test('입력기가 한글 상태이면 영어 글처럼 한/영 안내를 띄운다. 첫 입력은 무시하고, 치는 중에는 오타다', () => {
+    const { input, type, advance } = setupCode('a;b')
+
+    compose(input, 'ㅁ')
+    expect(mismatchGuide()).not.toBeNull()
+    fireEvent.compositionEnd(input, { data: 'ㅁ' })
+    advance(3_000)
+    expect(countByState('pending')).toBe(3)
+    expect(metric('시간')).toBe('0:00')
+
+    type('a')
+    expect(mismatchGuide()).toBeNull()
+
+    compose(input, 'ㅁ') // 기호 자리의 한글도 불일치다
+    fireEvent.compositionEnd(input, { data: 'ㅁ' })
+
+    expect(mismatchGuide()).not.toBeNull()
+    expect(charAt(1).getAttribute('data-state')).toBe('incorrect')
+  })
+
+  test('Caps Lock이 켜진 채 치면 Enter에서도 안내가 뜨고, 끄고 치면 사라진다', () => {
+    const { input, type } = setupCode('a\nbc')
+    const capsLockGuide = () => screen.queryByText('Caps Lock이 켜져 있습니다')
+    type('a')
+    expect(capsLockGuide()).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'Enter', modifierCapsLock: true })
+    expect(capsLockGuide()).not.toBeNull()
+    expect(charAt(1).getAttribute('data-state')).toBe('correct')
+
+    fireEvent.keyDown(input, { key: 'b', modifierCapsLock: false })
+    fireEvent.input(input, { target: { value: 'b' }, data: 'b', inputType: 'insertText' })
+    expect(capsLockGuide()).toBeNull()
   })
 })
 
