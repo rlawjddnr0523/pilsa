@@ -24,16 +24,16 @@
 
 | # | 이슈 | 담당 | 선행 이슈 | 상태 | 메모 |
 |---|------|------|-----------|------|------|
-| 01 | [판 엔진이 코드 글 받기](issues/01-engine-supports-code.md) | 에이전트 | 없음 | 병합됨 | |
-| 02 | [코드 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-code-text.md) | 에이전트 | 01 | 병합됨 | |
-| 03 | [자동 닫힘](issues/03-auto-close.md) | 에이전트 | 02 | 병합됨 | |
-| 04 | [편집기 화면](issues/04-editor-screen.md) | 에이전트 | 02 | 병합됨 | |
-| 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 병합됨 | |
-| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 병합됨 | |
-| 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 병합됨 | |
-| 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 병합됨 | |
-| 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 병합됨 | |
-| 10 | [코드 결과 화면](issues/10-code-result-screen.md) | 에이전트 | 02 | 병합됨 | |
+| 01 | [판 엔진이 코드 글 받기](issues/01-engine-supports-code.md) | 에이전트 | 없음 | 리뷰 중 | |
+| 02 | [코드 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-code-text.md) | 에이전트 | 01 | 리뷰 중 | |
+| 03 | [자동 닫힘](issues/03-auto-close.md) | 에이전트 | 02 | 리뷰 중 | |
+| 04 | [편집기 화면](issues/04-editor-screen.md) | 에이전트 | 02 | 리뷰 중 | |
+| 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 리뷰 중 | |
+| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 리뷰 중 | |
+| 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 리뷰 중 | |
+| 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 디버깅 중 | |
+| 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 리뷰 중 | |
+| 10 | [코드 결과 화면](issues/10-code-result-screen.md) | 에이전트 | 02 | 리뷰 중 | |
 
 ## 이슈 순서
 
@@ -59,6 +59,8 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-04 · #08 · 리뷰 중 → 디버깅 중 · PR CI의 E2E 1건 실패(`판을 끝낸 Enter는 다음 글로 넘어가지 않는다`, 53개 통과, 6개 건너뜀). 테스트 기대값이 틀리게 친 Enter 표시를 빠뜨려 고침, CI 재확인 대기
+- 2026-12-04 · #01~#10 · 병합됨 → 리뷰 중 · `main...mvp-code`(e050b39) 전체 코드 리뷰 시작
 - 2026-12-04 · #10 · 테스트 중 → 병합됨 · `mvp-code`에 병합, E2E는 PR CI에서 미확인
 - 2026-12-04 · #09 · 테스트 중 → 병합됨 · `mvp-code`에 병합, E2E는 PR CI에서 미확인
 - 2026-12-04 · #08 · 테스트 중 → 병합됨 · `mvp-code`에 병합, E2E는 PR CI에서 미확인

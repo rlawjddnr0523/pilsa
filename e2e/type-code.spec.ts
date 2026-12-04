@@ -68,7 +68,8 @@ test('판을 끝낸 Enter는 다음 글로 넘어가지 않는다', async ({ pag
 
   // 다음 글을 불렀다면 결과 화면이 사라지고 다른 원문이 보인다.
   await expect(result(page)).toBeVisible()
-  await expect(page.locator('.line')).toHaveText(['ab'])
+  // 끝의 '↵'는 'b' 위에 작게 그린, 틀리게 친 Enter다.
+  await expect(page.locator('.line')).toHaveText(['ab↵'])
 })
 
 test('언어 선택에서 코드를 고르면 C 내장 글로 시작하고, Java로 바꾸고 결과에서 Enter로 다음 Java 글을 친다', async ({
