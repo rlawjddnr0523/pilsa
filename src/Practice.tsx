@@ -531,9 +531,10 @@ function LiveMetrics({ result }: { result: AttemptResult }) {
   )
 }
 
-/** 자주 틀린 자모를 화면에 쓴다. 공백은 보이지 않으므로 이름으로 쓴다. */
+/** 자주 틀린 자모(글자)를 화면에 쓴다. 공백과 코드 글의 Enter(줄바꿈)는 보이지 않으므로 이름으로 쓴다. */
 function jamoLabel(jamo: string): string {
-  return jamo === ' ' ? '공백' : jamo
+  if (jamo === ' ') return '공백'
+  return jamo === '\n' ? 'Enter' : jamo
 }
 
 /** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */

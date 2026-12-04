@@ -26,3 +26,7 @@ Status: 에이전트-준비
 
 - 내장 Java 글은 `src/builtin-java-texts.ts`의 `builtinJavaTexts`(10편, 언어 값 `'java'`)다. 목록과 무작위에는 아직 연결하지 않았다.
 - Java 원문은 여러 줄이고 끝에 줄바꿈이 없다.
+
+### 2026-12-04 · #10에서 넘기는 것
+
+- 자주 틀린 글자의 C와 Java 분리는 `typoPairsIn`(언어 값으로 거름)이 하고 `src/code-result.test.tsx`의 단위 테스트가 지킨다. 화면에서 C와 Java를 오가며 섞이지 않는지는 코드 언어를 고를 수 없어 `App` 수준에서는 확인하지 못했다.
