@@ -1,7 +1,8 @@
 // 판 엔진: 원문과 입력 이벤트를 받아 판 상태를 돌려주는 순수 모듈이다. 브라우저와 React를 모른다.
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
-import { charRulesOf } from './char-rules'
+import { autoClosePairs } from './auto-close'
+import { charRulesOf, type CharRules } from './char-rules'
 import { DEFAULT_LANGUAGE, isCodeLanguage, type Language } from './language'
 
 /**
@@ -22,7 +23,8 @@ export type AttemptInput = (
   | { readonly type: 'deleteWord' }
 ) & { readonly capsLock?: boolean }
 
-export type CharStatus = 'pending' | 'correct' | 'incorrect'
+/** 'skipped'는 코드 글에서 치지 않고 건너뛴 자동 입력 기호다. */
+export type CharStatus = 'pending' | 'correct' | 'incorrect' | 'skipped'
 
 /** 조합 중 글자의 판정. 중립(neutral)은 아직 목표 글자로 이어질 수 있다는 뜻이다. */
 export type ComposingStatus = 'neutral' | 'incorrect'
@@ -35,6 +37,13 @@ export interface AttemptChar {
   readonly typed?: string
   /** 코드 글의 자동 들여쓰기 자리(줄 앞 공백, 빈 줄). 치지 않고 넘어가며 상태는 'pending'으로 남는다. */
   readonly autoIndent?: true
+  /** 코드 글에서 자동 닫힘 대상인 여는 기호 자리에만 있다. 이 기호를 맞게 치면 자동 입력 기호가 되는 짝 자리다. */
+  readonly autoClose?: number
+  /**
+   * 지금 자동 입력 기호인지. 짝인 여는 기호가 맞게 쳐져 있고 이 자리를 아직 치지 않았거나('pending')
+   * 건너뛰었으면('skipped') 참이다. 직접 치면 친 글자가 되어 없어진다.
+   */
+  readonly autoCloser?: true
 }
 
 /**
@@ -51,7 +60,10 @@ export interface AttemptState {
   readonly language: Language
   /** 원문 글자마다 하나씩 */
   readonly chars: readonly AttemptChar[]
-  /** 다음에 확정될 글자의 위치. 한국어와 영어는 지금까지 친 글자 수와 같고, 코드 글은 자동 들여쓰기만큼 앞선다. */
+  /**
+   * 다음에 확정될 글자의 위치. 한국어와 영어는 지금까지 친 글자 수와 같고,
+   * 코드 글은 자동 들여쓰기와 건너뛴 자동 입력 기호만큼 앞선다.
+   */
   readonly cursor: number
   /** OS 입력기가 아직 확정하지 않은 글자. 커서 자리에 그려진다. 없으면 빈 문자열이다. */
   readonly composingText: string
@@ -118,9 +130,16 @@ function pendingChar(expected: string): AttemptChar {
   return { expected, status: 'pending' }
 }
 
-/** 친 것을 지운 원문 글자. 자동 들여쓰기 표시는 원문의 것이라 남는다. */
-function withoutInput({ expected, autoIndent }: AttemptChar): AttemptChar {
-  return autoIndent ? { ...pendingChar(expected), autoIndent } : pendingChar(expected)
+/**
+ * 친 것을 지운 원문 글자. 자동 들여쓰기와 자동 닫힘 짝 자리는 원문의 것이라 남는다.
+ * 자동 입력 기호인지는 지운 뒤 refreshAutoClosers가 다시 정한다.
+ */
+function withoutInput({ expected, autoIndent, autoClose }: AttemptChar): AttemptChar {
+  return {
+    ...pendingChar(expected),
+    ...(autoIndent && { autoIndent }),
+    ...(autoClose !== undefined && { autoClose }),
+  }
 }
 
 /**
@@ -138,12 +157,17 @@ function autoIndentPositions(source: string): boolean[] {
   })
 }
 
-/** 원문 글자들. 코드 글은 줄 구조가 있어 자동 들여쓰기 자리를 표시해 둔다. */
+/** 원문 글자들. 코드 글은 자동 들여쓰기 자리와 자동 닫힘 대상인 여는 기호의 짝 자리를 표시해 둔다. */
 function sourceChars(source: string, language: Language): AttemptChar[] {
   const chars = Array.from(source, pendingChar)
   if (!isCodeLanguage(language)) return chars
   const autoIndent = autoIndentPositions(source)
-  return chars.map((char, i) => (autoIndent[i] ? { ...char, autoIndent: true } : char))
+  const autoClose = autoClosePairs(source, language)
+  return chars.map((char, i) => ({
+    ...char,
+    ...(autoIndent[i] && { autoIndent: true }),
+    ...(autoClose.has(i) && { autoClose: autoClose.get(i)! }),
+  }))
 }
 
 /** from 자리부터 처음 오는 칠 자리. 남은 칠 자리가 없으면 원문의 끝이다. */
@@ -208,11 +232,10 @@ function judge(state: AttemptState, event: AttemptInput, at: number): AttemptSta
   let cursor = state.cursor
   for (const typed of event.text) {
     if (cursor === chars.length) break
-    const char = chars[cursor]!
-    const correct = typed === char.expected
-    if (!correct) typoPairs.push(...rules.typoPairsOf(char.expected, typed))
-    chars[cursor] = { ...char, status: correct ? 'correct' : 'incorrect', typed }
-    cursor = nextTypable(chars, cursor + 1)
+    const landing = landingOf(chars, cursor, typed)
+    for (let i = cursor; i < landing; i++) chars[i] = { ...chars[i]!, status: 'skipped' }
+    cursor =
+      landing === chars.length ? landing : confirmAt(chars, landing, typed, rules, typoPairs)
   }
   return {
     ...state,
@@ -224,6 +247,41 @@ function judge(state: AttemptState, event: AttemptInput, at: number): AttemptSta
     finishedAt: cursor === chars.length ? at : null,
     scriptMismatch,
   }
+}
+
+/**
+ * 입력 글자 typed가 확정될 자리. 커서가 자동 입력 기호에 있으면 그 기호를 친 것은 커서 자리,
+ * 그 뒤에 처음 오는 자동 입력 기호가 아닌 자리의 글자를 친 것은 그 자리다(사이의 자동 입력 기호는 건너뛴다).
+ * 남은 자리가 자동 입력 기호뿐이면 Enter는 원문의 끝이다(판이 끝난다). 둘 다 아니면 커서 자리의 오타다.
+ */
+function landingOf(chars: readonly AttemptChar[], cursor: number, typed: string): number {
+  const char = chars[cursor]!
+  if (!char.autoCloser || typed === char.expected) return cursor
+  let next = cursor
+  while (chars[next]?.autoCloser) next++
+  const expected = next === chars.length ? '\n' : chars[next]!.expected
+  return typed === expected ? next : cursor
+}
+
+/**
+ * 원문 position 자리에 typed를 확정하고 다음 칠 자리를 돌려준다. 확정된 글자는 자동 입력 기호가 아니다.
+ * 자동 닫힘 대상인 여는 기호를 맞게 쳤으면 짝 자리가 자동 입력 기호가 된다.
+ */
+function confirmAt(
+  chars: AttemptChar[],
+  position: number,
+  typed: string,
+  rules: CharRules,
+  typoPairs: TypoPair[],
+): number {
+  const { autoCloser: _, ...char } = chars[position]!
+  const correct = typed === char.expected
+  if (!correct) typoPairs.push(...rules.typoPairsOf(char.expected, typed))
+  chars[position] = { ...char, status: correct ? 'correct' : 'incorrect', typed }
+  if (correct && char.autoClose !== undefined) {
+    chars[char.autoClose] = { ...chars[char.autoClose]!, autoCloser: true }
+  }
+  return nextTypable(chars, position + 1)
 }
 
 /** 지우기 뒤에는 한/영 불일치 안내를 내린다. 지우기는 한/영 불일치가 아니다. */
@@ -269,24 +327,45 @@ function tokenStart(chars: readonly AttemptChar[], end: number): number {
   return i
 }
 
-/** end 앞에서 마지막으로 친 자리. 자동 들여쓰기 자리는 건너뛴다. 없으면 -1이다. */
+/** end 앞에서 마지막으로 친 자리. 자동 들여쓰기 자리와 건너뛴 자동 입력 기호는 건너뛴다. 없으면 -1이다. */
 function previousTyped(chars: readonly AttemptChar[], end: number): number {
   let i = end - 1
-  while (i >= 0 && chars[i]!.autoIndent) i--
+  while (i >= 0 && (chars[i]!.autoIndent || chars[i]!.status === 'skipped')) i--
   return i
 }
 
-/** 커서 앞에서 from 자리까지 확정된 글자를 지우고 커서를 from 자리(자동 들여쓰기면 그 뒤 칠 자리)로 되돌린다. */
+/**
+ * 커서 앞에서 from 자리까지 확정된 글자를 지우고 커서를 from 자리(자동 들여쓰기면 그 뒤 칠 자리)로 되돌린다.
+ * from 바로 앞에 건너뛴 자동 입력 기호가 있으면 그것도 되돌려, 커서는 그 첫 자동 입력 기호에 온다.
+ */
 function deleteBack(state: AttemptState, from: number): AttemptState {
-  const start = Math.max(from, 0)
+  let start = Math.max(from, 0)
   if (start >= state.cursor) return state
+  while (start > 0 && state.chars[start - 1]!.status === 'skipped') start--
   const chars = [...state.chars]
   let fixedTypoCount = state.fixedTypoCount
   for (let i = start; i < state.cursor; i++) {
     if (chars[i]!.status === 'incorrect') fixedTypoCount++
     chars[i] = withoutInput(chars[i]!)
   }
+  refreshAutoClosers(chars)
   return { ...state, chars, cursor: nextTypable(chars, start), fixedTypoCount }
+}
+
+/**
+ * 자동 입력 기호 표시를 여는 기호의 상태에 맞춘다. 맞게 친 여는 기호의 짝 자리가 아직 치지 않았거나
+ * 건너뛴 자리면 자동 입력 기호이고, 그 밖에는 아니다.
+ */
+function refreshAutoClosers(chars: AttemptChar[]): void {
+  chars.forEach((opener) => {
+    if (opener.autoClose === undefined) return
+    const { autoCloser, ...closer } = chars[opener.autoClose]!
+    const auto =
+      opener.status === 'correct' && (closer.status === 'pending' || closer.status === 'skipped')
+    if (auto !== (autoCloser === true)) {
+      chars[opener.autoClose] = auto ? { ...closer, autoCloser: true } : closer
+    }
+  })
 }
 
 function correctChars(state: AttemptState): AttemptChar[] {
@@ -301,8 +380,10 @@ export function correctCharCount(state: AttemptState): number {
 /** 판의 결과. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. */
 export function resultOf(state: AttemptState, context: ResultContext): AttemptResult {
   const correct = correctChars(state)
-  // 친 글자는 판정이 난 자리다. 자동 들여쓰기 자리는 지나가도 판정이 나지 않는다.
-  const typed = state.chars.filter((char) => char.status !== 'pending').length
+  // 친 글자는 판정이 난 자리다. 자동 들여쓰기 자리와 건너뛴 자동 입력 기호는 친 글자가 아니다.
+  const typed = state.chars.filter(
+    (char) => char.status === 'correct' || char.status === 'incorrect',
+  ).length
   const minutes = context.typingMs / 60_000
   const keystrokes = charRulesOf(state.language).countKeystrokes(
     correct.map((char) => char.expected).join(''),

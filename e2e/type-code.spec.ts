@@ -71,6 +71,31 @@ test('판을 끝낸 Enter는 다음 글로 넘어가지 않는다', async ({ pag
   expect(errors).toEqual([])
 })
 
+test('자동 입력 기호는 건너뛸 수 있고, 남은 것이 자동 입력 기호뿐이면 Enter로 끝난다', async ({
+  page,
+}) => {
+  // f0 (1 x2 )3 ;4 ↵5 {6 ↵7 들여쓰기8-11 y12 ;13 ↵14 }15
+  await startCode(page, 'f(x);\n{\n    y;\n}')
+  const chars = page.locator('.char')
+
+  await page.keyboard.type('f(')
+  await expect(chars.nth(3)).toHaveAttribute('data-auto-closer')
+  await expect(chars.nth(2)).toHaveAttribute('data-cursor')
+
+  await page.keyboard.type('x;') // ')'를 건너뛴다
+  await expect(chars.nth(3)).toHaveAttribute('data-state', 'skipped')
+  await expect(chars.nth(4)).toHaveAttribute('data-state', 'correct')
+
+  await page.keyboard.type('\n{\ny;\n')
+  await expect(chars.nth(15)).toHaveAttribute('data-auto-closer')
+  await expect(chars.nth(15)).toHaveAttribute('data-cursor')
+  await expect(result(page)).toHaveCount(0)
+
+  await page.keyboard.press('Enter')
+
+  await expect(result(page).getByRole('definition').nth(1)).toHaveText('100%')
+})
+
 test('코드 글에서도 Esc 메뉴가 열리고 그만두면 부분 결과가 보인다', async ({ page }) => {
   await startCode(page)
 

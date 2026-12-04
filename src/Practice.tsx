@@ -327,6 +327,7 @@ export function Practice({
                     className="char"
                     data-state={char.status}
                     data-cursor={i === attempt.cursor ? '' : undefined}
+                    data-auto-closer={char.autoCloser ? '' : undefined}
                     data-composing={composingHere ? attempt.composingStatus : undefined}
                   >
                     {/* 빈 줄의 줄바꿈은 치지 않으므로 아무것도 그리지 않는다. */}
