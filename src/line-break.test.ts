@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { breakLines, visibleLines } from './line-break'
+import { breakLines, sourceLines, visibleLines } from './line-break'
 
 const cell = (_char: string) => 1 // 모든 글자 너비 1
 
@@ -57,4 +57,19 @@ test('줄이 3줄보다 적으면 있는 줄만 보인다', () => {
 test('글 끝에서는 더 올리지 않고 마지막 3줄을 보여 준다', () => {
   expect(visibleLines(9, 10)).toEqual([7, 8, 9])
   expect(visibleLines(2, 3)).toEqual([0, 1, 2])
+})
+
+const keptTexts = (source: string) =>
+  sourceLines(source).map(([start, end]) => Array.from(source).slice(start, end).join(''))
+
+test('원문의 줄바꿈에서만 줄을 나누고, 줄바꿈은 그 줄의 끝에 남는다', () => {
+  expect(keptTexts('a b {\n\n    c;\n}')).toEqual(['a b {\n', '\n', '    c;\n', '}'])
+})
+
+test('줄바꿈이 없는 원문은 한 줄이다', () => {
+  expect(keptTexts('int x;')).toEqual(['int x;'])
+})
+
+test('빈 원문에는 줄이 없다', () => {
+  expect(sourceLines('')).toEqual([])
 })

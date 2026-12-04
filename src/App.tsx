@@ -4,10 +4,10 @@ import './theme.css'
 import './app.css'
 import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
-import { DEFAULT_LANGUAGE, type Language } from './language'
+import { DEFAULT_LANGUAGE, isCodeLanguage, type Language } from './language'
 import { LanguageSelect } from './LanguageSelect'
 import { pickRandomTextIn, textsIn } from './pick-text'
-import { joinLines } from './reflow'
+import { codeSource, joinLines } from './reflow'
 import { Practice } from './Practice'
 import { TextList } from './TextList'
 import type { TestEntry } from './test-entry'
@@ -48,7 +48,8 @@ function startText(
     ...previous,
     current: {
       key: `${text.id ?? 'test-entry'}-${serial}`,
-      source: joinLines(text.source),
+      // 코드 글은 줄 구조를 유지해야 해서 이어 붙이지 않는다(ADR-0004).
+      source: isCodeLanguage(text.language) ? codeSource(text.source) : joinLines(text.source),
       textId: text.id,
       language: text.language,
     },

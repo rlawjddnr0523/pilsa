@@ -16,3 +16,11 @@ Status: 에이전트-준비
 - [ ] 직접 친 자동 입력 기호는 타수와 정확도에 넣고, 건너뛴 것은 둘 다에서 뺀다
 - [ ] 남은 자리가 자동 입력 기호뿐이면 그 기호를 치거나 Enter를 치면 판이 끝난다. 저절로 끝나지 않는다
 - [ ] 판 엔진 테스트와 E2E 1개가 통과한다. 한국어와 영어 동작은 그대로다
+
+## Comments
+
+### 2026-12-04 · #02에서 넘기는 것
+
+- 코드 글의 Enter는 `attachInputAdapter(input, emit, { takesEnter })`로 들어온다. `takesEnter`는 판이 끝나지 않았으면 참이라, 남은 자리가 자동 입력 기호뿐일 때의 Enter도 판 엔진까지 간다.
+- 판을 끝낸 Enter는 `preventDefault`되어 있어 `Practice`의 문서 keydown 처리기가 다음 글 단축키로 보지 않는다.
+- 화면에서 Enter 자리와 Enter 오타는 `↵`로 그린다(`Practice.tsx`의 `glyphOf`).

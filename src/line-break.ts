@@ -1,4 +1,5 @@
-// 줄 나눔: 원문을 화면 폭에 맞춰 단어 경계에서 줄로 나누고, 보일 3줄을 고른다. 브라우저를 모르는 순수 함수다.
+// 줄 나눔: 원문을 화면에 보일 줄로 나누고, 보일 3줄을 고른다. 브라우저를 모르는 순수 함수다.
+// 한국어와 영어는 화면 폭에 맞춰 단어 경계에서 나누고, 코드 글은 원문의 줄바꿈에서만 나눈다.
 
 /** 줄 하나의 범위: 원문 글자 위치 [시작, 끝). */
 export type LineRange = readonly [start: number, end: number]
@@ -52,6 +53,20 @@ export function breakLines(
     i = chunkEnd
   }
   if (chars.length > 0) lines.push([lineStart, chars.length])
+  return lines
+}
+
+/** 원문의 줄바꿈에서만 줄을 나눈다. 줄바꿈은 그 줄의 마지막 글자다. */
+export function sourceLines(source: string): LineRange[] {
+  const chars = Array.from(source)
+  const lines: LineRange[] = []
+  let lineStart = 0
+  chars.forEach((char, i) => {
+    if (char === '\n' || i === chars.length - 1) {
+      lines.push([lineStart, i + 1])
+      lineStart = i + 1
+    }
+  })
   return lines
 }
 
