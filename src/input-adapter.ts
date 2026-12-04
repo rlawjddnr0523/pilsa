@@ -3,10 +3,20 @@
 
 import type { AttemptInput } from './attempt'
 
+export interface InputAdapterOptions {
+  /**
+   * Enter가 눌릴 때마다 물어, 참이면 그 Enter를 줄바꿈 확정 입력으로 바꾸고 기본 동작을 막는다.
+   * 뒤에 듣는 처리기는 defaultPrevented로 이미 판 입력이 된 Enter임을 안다.
+   * 줄바꿈을 치지 않는 글(한국어와 영어)에서는 주지 않는다.
+   */
+  readonly takesEnter?: () => boolean
+}
+
 /** 입력란에 어댑터를 붙인다. 돌려받은 함수를 부르면 뗀다. */
 export function attachInputAdapter(
   input: HTMLInputElement,
   emitInput: (event: AttemptInput) => void,
+  { takesEnter }: InputAdapterOptions = {},
 ): () => void {
   // 마지막 keydown 때 Caps Lock이 켜져 있었는지. 브라우저는 키 이벤트로 Caps Lock 상태를 알려 준다.
   let capsLock = false
@@ -37,6 +47,9 @@ export function attachInputAdapter(
       // 단어 지우기는 macOS의 Option+Backspace와 Windows의 Ctrl+Backspace다.
       event.preventDefault()
       emit({ type: event.altKey || event.ctrlKey ? 'deleteWord' : 'delete' })
+    } else if (event.key === 'Enter' && !modifiedKey && !imeHandles && takesEnter?.()) {
+      event.preventDefault()
+      emit({ type: 'confirm', text: '\n' })
     }
     // 그 밖의 키는 막지 않고 브라우저에 넘긴다.
   }

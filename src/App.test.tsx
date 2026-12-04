@@ -29,6 +29,19 @@ test('시작 통로로 고정 원문을 주면 그 글로 바로 판이 시작�
   expect(currentSource()).toBe('가나 다 라')
 })
 
+/** 화면에 보이는 원문 줄들. Enter 자리는 ↵로 보인다. */
+const shownLines = () => screen.getAllByRole('paragraph').map((line) => line.textContent)
+
+test.each(['c', 'java'] as const)(
+  '시작 통로로 %s 원문을 주면 줄 모양 그대로 보이고, 파일 끝의 줄바꿈은 넣지 않는다',
+  (language) => {
+    render(<App testEntry={{ source: 'f() {\r\n    x;\r\n\r\n}\r\n\r\n', language }} />)
+
+    // 빈 줄은 치지 않으므로 Enter 표시 없이 빈 줄로 남는다.
+    expect(shownLines()).toEqual(['f() {↵', '    x;↵', '', '}'])
+  },
+)
+
 test('열면 내장 글 하나가 무작위로 시작된다', () => {
   render(<App random={() => 0} />)
   expect(currentSource()).toBe(builtinTexts[0]!.source)

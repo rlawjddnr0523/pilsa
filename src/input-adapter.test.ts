@@ -392,3 +392,62 @@ describe('수정자 키로 만든 글자', () => {
     ])
   })
 })
+
+describe('Enter', () => {
+  /** Enter를 판 입력으로 받는 어댑터를 새로 붙인다. 코드 글에서 쓰는 방식이다. */
+  function takeEnter(takesEnter: () => boolean = () => true) {
+    detach()
+    detach = attachInputAdapter(input, (event) => received.push(event), { takesEnter })
+  }
+
+  test('Enter를 받기로 하면 줄바꿈 확정 입력으로 바꾸고 기본 동작을 막는다', () => {
+    takeEnter()
+
+    const notCancelled = fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(received).toEqual([{ type: 'confirm', text: '\n' }])
+    expect(notCancelled).toBe(false)
+  })
+
+  test('Enter를 받지 않으면(한국어와 영어 글) 입력도 만들지 않고 막지도 않는다', () => {
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true)
+    expect(received).toEqual([])
+  })
+
+  test('지금 받지 않는다고 하면 Enter를 브라우저와 앱에 넘긴다', () => {
+    takeEnter(() => false)
+
+    expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(true)
+    expect(received).toEqual([])
+  })
+
+  test.each([
+    { name: 'Cmd', init: { metaKey: true } },
+    { name: 'Ctrl', init: { ctrlKey: true } },
+    { name: 'Option', init: { altKey: true } },
+  ])('$name+Enter는 판 입력으로 바꾸지 않는다', ({ init }) => {
+    takeEnter()
+
+    expect(fireEvent.keyDown(input, { key: 'Enter', ...init })).toBe(true)
+    expect(received).toEqual([])
+  })
+
+  test.each([
+    { browser: 'chrome', init: { isComposing: true } },
+    { browser: 'safari', init: { keyCode: 229 } },
+  ])('$browser: 조합을 확정하는 Enter는 입력기의 키다', ({ init }) => {
+    takeEnter()
+
+    fireEvent.keyDown(input, { key: 'Enter', ...init })
+
+    expect(received).toEqual([])
+  })
+
+  test('Caps Lock이 켜진 채 친 Enter도 Caps Lock 상태를 알린다', () => {
+    takeEnter()
+
+    fireEvent.keyDown(input, { key: 'Enter', modifierCapsLock: true })
+
+    expect(received).toEqual([{ type: 'confirm', text: '\n', capsLock: true }])
+  })
+})

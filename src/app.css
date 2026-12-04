@@ -23,6 +23,15 @@ main {
   margin: 0;
 }
 
+/* 코드 글은 원문의 줄을 모두 보여 준다. 빈 줄도 한 줄 높이를 차지한다. */
+.source[data-code] {
+  tab-size: 4;
+}
+
+.source[data-code] .line {
+  min-height: 2.4em;
+}
+
 .probe {
   position: absolute;
   visibility: hidden;
