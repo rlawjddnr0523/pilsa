@@ -879,6 +879,45 @@ describe('코드 글', () => {
     expect(shownLines()[0]!.textContent).toBe('l2;↵')
   })
 
+  const syntaxAt = (i: number) => charAt(i).getAttribute('data-syntax')
+
+  test('코드 글의 글자에는 문법 색 종류가 붙고, 치거나 건너뛰어도 그대로다', () => {
+    // r0 e1 t2 u3 r4 n5 ␠6 f7 (8 19 )10 ;11
+    const { type } = setupCode('return f(1);')
+
+    expect([syntaxAt(0), syntaxAt(6), syntaxAt(7), syntaxAt(9)]).toEqual([
+      'keyword',
+      null,
+      'function',
+      'number',
+    ])
+
+    type('xeturn f(1;') // 'r'을 틀리고 ')'를 건너뛴다
+
+    expect(charAt(0).getAttribute('data-state')).toBe('incorrect')
+    expect(charAt(10).getAttribute('data-state')).toBe('skipped')
+    expect([syntaxAt(0), syntaxAt(9), syntaxAt(10)]).toEqual(['keyword', 'number', null])
+  })
+
+  test('스크롤한 뒤에도 문법 색은 원문 위치를 따른다', () => {
+    const { type } = setupCode(`${numbered(20)}\nreturn;`)
+
+    type(`${numbered(20)}\n`)
+
+    const last = Array.from(document.querySelectorAll('.line')).at(-1)!
+    const kinds = Array.from(last.querySelectorAll('.char'), (el) => el.getAttribute('data-syntax'))
+    expect(kinds).toEqual([...Array<string>(6).fill('keyword'), null])
+  })
+
+  test('한국어와 영어 글에는 문법 색이 없다', () => {
+    for (const language of ['ko', 'en'] as const) {
+      render(<Practice source="return 1;" language={language} />)
+
+      expect(document.querySelectorAll('[data-syntax]')).toHaveLength(0)
+      cleanup()
+    }
+  })
+
   test('긴 코드 글을 끝까지 치면 마지막 15줄이 보인다', () => {
     const { type } = setupCode(numbered(20))
 

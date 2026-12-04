@@ -22,6 +22,7 @@ import {
   VISIBLE_LINE_COUNT,
   visibleLines,
 } from './line-break'
+import { syntaxColors } from './syntax-colors'
 import {
   checkIdle,
   initialTimer,
@@ -180,7 +181,7 @@ interface PracticeProps {
 /**
  * 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다.
  * 한국어와 영어 글은 화면 폭에 맞춘 3줄을 보여 준다. 코드 글은 편집기처럼 원문의 줄 모양 그대로
- * 줄 번호를 붙여 15줄을 보여 준다. 좁은 창에서 긴 코드 줄은 보기에만 접힌다.
+ * 줄 번호를 붙여 15줄을 보여 주고 문법 색을 입힌다. 좁은 창에서 긴 코드 줄은 보기에만 접힌다.
  */
 export function Practice({
   source,
@@ -224,6 +225,11 @@ export function Practice({
       (char) => (isWide(char) ? widths.wide : widths.narrow),
     )
   }, [code, source, widths])
+  // 코드 글의 글자 위치마다의 문법 색. 다른 글에는 문법 색이 없다.
+  const syntax = useMemo(
+    () => (isCodeLanguage(language) ? syntaxColors(source, language) : undefined),
+    [source, language],
+  )
   const cursorLine = Math.max(
     0,
     lines.findIndex(([, end]) => attempt.cursor < end),
@@ -336,6 +342,7 @@ export function Practice({
                     key={i}
                     className="char"
                     data-state={char.status}
+                    data-syntax={syntax?.[i]}
                     data-cursor={i === attempt.cursor ? '' : undefined}
                     data-auto-closer={char.autoCloser ? '' : undefined}
                     data-composing={composingHere ? attempt.composingStatus : undefined}

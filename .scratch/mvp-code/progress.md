@@ -28,7 +28,7 @@
 | 02 | [코드 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-code-text.md) | 에이전트 | 01 | 병합됨 | |
 | 03 | [자동 닫힘](issues/03-auto-close.md) | 에이전트 | 02 | 병합됨 | |
 | 04 | [편집기 화면](issues/04-editor-screen.md) | 에이전트 | 02 | 병합됨 | |
-| 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 작업 가능 | |
+| 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 테스트 중 | |
 | 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 병합됨 | |
 | 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 병합됨 | |
 | 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 작업 가능 | |
@@ -59,6 +59,8 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-04 · #05 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 658개), E2E는 파일만 작성(PR CI에서 확인), 앱 내장 브라우저로 동작 확인, `@lezer/highlight` 추가로 다른 작업 폴더에서 `npm install` 필요, `mvp-code` 병합 전
+- 2026-12-04 · #05 · 작업 가능 → 작업 중 · TDD로 구현 시작
 - 2026-12-04 · #04 · 테스트 중 → 병합됨 · `mvp-code`에 병합, E2E는 PR CI에서 미확인
 - 2026-12-04 · #04 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 650개), E2E는 파일만 작성(PR CI에서 확인), 앱 내장 브라우저로 동작 확인, `mvp-code` 병합 전
 - 2026-12-04 · #04 · 작업 가능 → 작업 중 · TDD로 구현 시작

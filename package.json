@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@lezer/cpp": "^1.1.6",
+    "@lezer/highlight": "^1.2.5",
     "@lezer/java": "^1.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

@@ -14,6 +14,15 @@
   --incorrect: #ff7b72; /* 틀림, 조합 중(틀림) */
   --incorrect-background: rgb(255 123 114 / 0.16);
   --cursor: #58a6ff;
+  /* 코드 글의 문법 색. 안 친 글자는 이 색에 배경을 섞어 흐리게 한다. */
+  --syntax-keyword: #79b8ff;
+  --syntax-type: #56d4c8;
+  --syntax-function: #e8d479;
+  --syntax-number: #ffab5e;
+  --syntax-string: #93d982;
+  --syntax-comment: #c3a6f0;
+  --syntax-preprocessor: #f597c4;
+  --syntax-pending-strength: 60%; /* 흐린 문법 색에 남기는 원래 색의 비율 */
 }
 
 @media (prefers-color-scheme: light) {
@@ -25,6 +34,14 @@
     --incorrect: #d32f2f;
     --incorrect-background: rgb(211 47 47 / 0.12);
     --cursor: #1f6feb;
+    --syntax-keyword: #0546a0;
+    --syntax-type: #005a61;
+    --syntax-function: #684800;
+    --syntax-number: #8a3200;
+    --syntax-string: #125a24;
+    --syntax-comment: #5b2fa8;
+    --syntax-preprocessor: #93104f;
+    --syntax-pending-strength: 65%;
   }
 }
 
