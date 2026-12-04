@@ -16,6 +16,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "NODE_USE_SYSTEM_CA=0 vitest run",
+    "test:compile": "COMPILE_TEXTS=1 NODE_USE_SYSTEM_CA=0 vitest run compile",
     "test:e2e": "NODE_USE_SYSTEM_CA=0 playwright test"
   },
   "dependencies": {

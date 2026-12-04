@@ -29,7 +29,7 @@
 | 03 | [자동 닫힘](issues/03-auto-close.md) | 에이전트 | 02 | 선행 대기 | |
 | 04 | [편집기 화면](issues/04-editor-screen.md) | 에이전트 | 02 | 선행 대기 | |
 | 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 선행 대기 | |
-| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 작업 가능 | |
+| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 테스트 중 | |
 | 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 작업 가능 | |
 | 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 선행 대기 | |
 | 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 선행 대기 | |
@@ -59,6 +59,8 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-04 · #06 · 작업 중 → 테스트 중 · C 글 10편과 컴파일 검사 추가, `npm run check` 통과(단위 테스트 498개), 로컬 컴파일(clang) 통과, CI(gcc) 컴파일은 미확인, `mvp-code` 병합 전
+- 2026-12-04 · #06 · 작업 가능 → 작업 중 · 구현 시작
 - 2026-12-04 · #02, #06, #07 · 선행 대기 → 작업 가능 · 선행 이슈 01이 병합됨
 - 2026-12-04 · #01 · 테스트 중 → 병합됨 · `mvp-code`에 병합 (푸시 전)
 - 2026-12-04 · #01 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 416개), E2E 미실행(샌드박스에서 Chromium이 뜨지 않음), `mvp-code` 병합 전
