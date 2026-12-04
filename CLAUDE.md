@@ -14,7 +14,7 @@
 
 **예외: 작업 상태 기록.** 아래 항목은 결정이 아니라 상태를 적는 일이므로 승인 없이 고친다.
 
-- `.scratch/<기능>/progress.md`의 이슈 표 **상태** 칸, **진행 기록**에 항목 추가
+- `.scratch/<기능>/progress.md`의 이슈 표 **상태** 칸, `사용자 대기`일 때의 **메모** 칸, **진행 기록**에 항목 추가
 - 이슈 파일 맨 아래 `## Comments`에 내용 덧붙이기 (이미 있는 내용은 고치지 않는다)
 
 `progress.md`라도 이슈 목록, 담당, 선후 관계, 진행 단계의 정의를 바꾸는 것은 예외가 아니다. 승인을 받는다.
@@ -39,4 +39,4 @@ single-context: 루트의 `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.m
 
 ### Implement spec
 
-`implement-spec`을 실행하거나 구현 서브에이전트를 맡기기 전에 `docs/agents/implement-spec.md`를 읽는다.
+`.scratch/`의 이슈를 구현하기 전이나 구현을 맡기기 전(`implement-spec` 포함)에 `docs/agents/implement-spec.md`를 읽는다.

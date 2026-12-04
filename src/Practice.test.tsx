@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { flushSync } from 'react-dom'
 import { afterEach, describe, expect, test } from 'vitest'
 import type { AttemptResult } from './attempt'
 import type { Clock } from './clock'
@@ -706,4 +707,407 @@ describe('영어 글', () => {
 
     expect(countByState('pending')).toBe(EN_SOURCE.length)
   })
+})
+
+describe('코드 글', () => {
+  const CODE = 'a {\n    b;\n}'
+
+  function setupCode(source = CODE) {
+    const { clock, advance } = manualClock()
+    const nexts: number[] = []
+    const ended: AttemptResult[] = []
+    render(
+      <Practice
+        source={source}
+        language="c"
+        clock={clock}
+        onNext={() => nexts.push(1)}
+        onEnd={(result) => ended.push(result)}
+      />,
+    )
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+    /** 글자는 조합 없이 확정해 넣고, 줄바꿈은 Enter 키로 친다. */
+    function type(text: string) {
+      for (const char of text) {
+        if (char === '\n') fireEvent.keyDown(input, { key: 'Enter' })
+        else fireEvent.input(input, { target: { value: char }, data: char, inputType: 'insertText' })
+      }
+    }
+    return { input, type, advance, nexts, ended }
+  }
+
+  const charAt = (i: number) => document.querySelectorAll('.char')[i]!
+  const cursorIndex = () =>
+    Array.from(document.querySelectorAll('.char')).findIndex((el) => el.hasAttribute('data-cursor'))
+
+  test('줄 끝에서 Enter를 치면 맞음으로 보이고 커서가 다음 줄의 첫 글자로 간다', () => {
+    const { type } = setupCode()
+
+    type('a {\n')
+
+    expect(charAt(3).getAttribute('data-state')).toBe('correct')
+    expect(cursorIndex()).toBe(8) // 들여쓰기 네 칸을 건너뛴 'b'
+  })
+
+  test('Enter 자리에 다른 글자를 치면 Enter 자리에 친 글자가 보이고, 글자 자리의 Enter는 Enter 표시로 보인다', () => {
+    const { type } = setupCode()
+
+    type('a {x\n')
+
+    expect(charAt(3).getAttribute('data-state')).toBe('incorrect')
+    expect(charAt(3).textContent).toBe('↵x')
+    expect(charAt(8).getAttribute('data-state')).toBe('incorrect')
+    expect(charAt(8).textContent).toBe('b↵')
+  })
+
+  test('키보드로 끝까지 치면 결과가 보이고, Enter도 친 글자로 센다', () => {
+    const { type, advance, ended } = setupCode()
+
+    type('a {\nb;\n')
+    advance(3_000)
+    type('}')
+
+    expect(resultValue('정확도')).toBe('100%')
+    expect(resultValue('타수')).toBe('160') // Enter 두 번을 포함한 8타를 3초 동안 쳤다
+    expect(ended).toHaveLength(1)
+    expect(ended[0]).toMatchObject({ language: 'c', completed: true })
+  })
+
+  test('여는 기호를 맞게 치면 짝 자리가 자동 입력 기호로 보이고, 건너뛰면 건너뛴 상태로 보인다', () => {
+    const { type } = setupCode('f(x);\n}')
+
+    type('f(')
+
+    expect(charAt(3).hasAttribute('data-auto-closer')).toBe(true)
+    expect(charAt(3).getAttribute('data-state')).toBe('pending')
+    expect(document.querySelectorAll('[data-auto-closer]')).toHaveLength(1)
+
+    type('x;')
+
+    expect(charAt(3).getAttribute('data-state')).toBe('skipped')
+    expect(cursorIndex()).toBe(5)
+  })
+
+  test('남은 자리가 자동 입력 기호뿐이면 Enter로 판을 끝내고, 그 Enter는 다음 글로 넘어가지 않는다', () => {
+    const { input, type, nexts, ended } = setupCode('a {\n    b;\n}')
+    input.addEventListener('keydown', () => flushSync(() => {}))
+
+    type('a {\nb;\n')
+    expect(resultRegion()).toBeNull()
+
+    type('\n')
+
+    expect(resultRegion()).not.toBeNull()
+    expect(resultValue('정확도')).toBe('100%')
+    expect(ended[0]).toMatchObject({ completed: true })
+    expect(nexts).toHaveLength(0)
+  })
+
+  test('마지막 자리를 Enter로 틀려 끝낸 그 Enter는 다음 글로 넘어가지 않는다', () => {
+    const { input, type, nexts } = setupCode('ab')
+    // 실제 브라우저는 입력란의 처리기와 문서의 처리기 사이에 화면을 갱신한다.
+    input.addEventListener('keydown', () => flushSync(() => {}))
+
+    type('a\n')
+
+    expect(resultRegion()).not.toBeNull()
+    expect(nexts).toHaveLength(0)
+
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(nexts).toHaveLength(1)
+  })
+
+  test('마지막 줄을 치며 눌린 채 반복되는 Enter는 결과 화면에서 다음 글로 넘어가지 않는다', () => {
+    const { input, type, nexts } = setupCode('ab')
+    type('a\n')
+
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+
+    expect(nexts).toHaveLength(0)
+  })
+
+  /** Tab 다음 Enter를 누른 채 있다. 첫 keydown 뒤로 반복 keydown이 온다. */
+  function holdTabEnter(input: HTMLInputElement) {
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+  }
+
+  test('결과 화면에서 Tab 다음 Enter를 누른 채 있어도, 다시 시작한 판에 반복 Enter가 들어가지 않는다', () => {
+    const { input, type } = setupCode('ab')
+    type('ab')
+
+    holdTabEnter(input)
+
+    expect(resultRegion()).toBeNull()
+    expect(countByState('pending')).toBe(2)
+    expect(cursorIndex()).toBe(0)
+  })
+
+  test('Esc 메뉴에서 Tab 다음 Enter를 누른 채 있어도, 다시 시작한 판에 반복 Enter가 들어가지 않는다', () => {
+    const { input, type } = setupCode('ab')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    holdTabEnter(input)
+
+    expect(menu()).toBeNull()
+    expect(countByState('pending')).toBe(2)
+    expect(cursorIndex()).toBe(0)
+  })
+
+  test('치는 중에 Enter를 누른 채 있어도 한 번만 들어가고, 남은 자동 입력 기호를 지나 판을 끝내지 않는다', () => {
+    // f0 (1 ↵2 )3
+    const { input, type } = setupCode('f(\n)')
+    type('f(')
+
+    type('\n')
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+
+    expect(charAt(2).getAttribute('data-state')).toBe('correct')
+    expect(cursorIndex()).toBe(3)
+    expect(resultRegion()).toBeNull()
+  })
+
+  test('무입력으로 멈춘 뒤 Enter를 치면 이어 하고, 그 Enter는 판 입력이다', () => {
+    const { type, advance } = setupCode()
+    type('a {')
+    advance(6_000)
+    expect(guide()).not.toBeNull()
+
+    type('\n')
+    advance(1_000)
+
+    expect(guide()).toBeNull()
+    expect(charAt(3).getAttribute('data-state')).toBe('correct')
+    expect(metric('시간')).toBe('0:01')
+  })
+
+  test('Esc 메뉴가 열리고, 처음부터 다시와 그만두기가 동작한다', () => {
+    const { input, type } = setupCode()
+    type('a {\n')
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
+
+    expect(countByState('correct')).toBe(0)
+    expect(cursorIndex()).toBe(0)
+
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: '그만두기' }))
+
+    expect(within(resultRegion()!).getByText('부분 결과')).toBeDefined()
+  })
+
+  /** 'l1;'부터 'l<count>;'까지의 원문 */
+  const numbered = (count: number) =>
+    Array.from({ length: count }, (_, i) => `l${i + 1};`).join('\n')
+  const shownLines = () => Array.from(document.querySelectorAll('.line'))
+  const shownNumbers = () => shownLines().map((el) => Number(el.getAttribute('data-line-number')))
+  const range = (first: number, last: number) =>
+    Array.from({ length: last - first + 1 }, (_, i) => first + i)
+
+  test('긴 코드 글은 15줄을 보이고, 커서가 8번째 줄을 지나면 한 줄씩 올라간다', () => {
+    const { type } = setupCode(numbered(20))
+
+    expect(shownNumbers()).toEqual(range(1, 15))
+
+    for (let line = 1; line <= 7; line++) type(`l${line};\n`) // 커서가 8번째 줄에 닿는다
+    expect(shownNumbers()).toEqual(range(1, 15))
+
+    type('l8;\n')
+    expect(shownNumbers()).toEqual(range(2, 16))
+    expect(shownLines()[0]!.textContent).toBe('l2;↵')
+  })
+
+  const syntaxAt = (i: number) => charAt(i).getAttribute('data-syntax')
+
+  test('코드 글의 글자에는 문법 색 종류가 붙고, 치거나 건너뛰어도 그대로다', () => {
+    // r0 e1 t2 u3 r4 n5 ␠6 f7 (8 19 )10 ;11
+    const { type } = setupCode('return f(1);')
+
+    expect([syntaxAt(0), syntaxAt(6), syntaxAt(7), syntaxAt(9)]).toEqual([
+      'keyword',
+      null,
+      'function',
+      'number',
+    ])
+
+    type('xeturn f(1;') // 'r'을 틀리고 ')'를 건너뛴다
+
+    expect(charAt(0).getAttribute('data-state')).toBe('incorrect')
+    expect(charAt(10).getAttribute('data-state')).toBe('skipped')
+    expect([syntaxAt(0), syntaxAt(9), syntaxAt(10)]).toEqual(['keyword', 'number', null])
+  })
+
+  test('스크롤한 뒤에도 문법 색은 원문 위치를 따른다', () => {
+    const { type } = setupCode(`${numbered(20)}\nreturn;`)
+
+    type(`${numbered(20)}\n`)
+
+    const last = Array.from(document.querySelectorAll('.line')).at(-1)!
+    const kinds = Array.from(last.querySelectorAll('.char'), (el) => el.getAttribute('data-syntax'))
+    expect(kinds).toEqual([...Array<string>(6).fill('keyword'), null])
+  })
+
+  test('한국어와 영어 글에는 문법 색이 없다', () => {
+    for (const language of ['ko', 'en'] as const) {
+      render(<Practice source="return 1;" language={language} />)
+
+      expect(document.querySelectorAll('[data-syntax]')).toHaveLength(0)
+      cleanup()
+    }
+  })
+
+  test('긴 코드 글을 끝까지 치면 마지막 15줄이 보인다', () => {
+    const { type } = setupCode(numbered(20))
+
+    type(numbered(20))
+
+    expect(resultRegion()).not.toBeNull()
+    expect(shownNumbers()).toEqual(range(6, 20))
+  })
+
+  test('15줄보다 짧은 코드 글은 모든 줄이 보이고, 빈 줄에도 줄 번호가 있다', () => {
+    setupCode('a {\n\n    b;\n}')
+
+    expect(shownNumbers()).toEqual([1, 2, 3, 4])
+    expect(shownLines()[1]!.textContent).toBe('')
+  })
+
+  test('치는 중의 Tab은 포커스를 옮기지 않고 아무 일도 하지 않으며, 이어 누른 Enter는 판 입력이다', () => {
+    const { input, type } = setupCode('a\nb')
+    type('a')
+
+    const notPrevented = fireEvent.keyDown(input, { key: 'Tab' })
+
+    expect(notPrevented).toBe(false)
+    expect(countByState('correct')).toBe(1)
+    expect(cursorIndex()).toBe(1)
+
+    type('\n')
+
+    expect(charAt(1).getAttribute('data-state')).toBe('correct')
+    expect(countByState('correct')).toBe(2)
+  })
+
+  test('Esc 메뉴가 열린 상태에서 Tab 다음 Enter는 처음부터 다시 하고, 그 Enter는 판 입력이 아니다', () => {
+    const { input, type, ended } = setupCode('a\nb')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    expect(menu()).not.toBeNull()
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(menu()).toBeNull()
+    expect(countByState('pending')).toBe(3)
+    expect(cursorIndex()).toBe(0)
+    expect(ended).toHaveLength(0)
+  })
+
+  test('치는 중에는 입력란이 포커스를 잃은 상태에서 Tab 다음 Enter를 눌러도 처음부터 다시 하지 않는다', () => {
+    const { input, type } = setupCode()
+    type('a')
+    fireEvent.blur(input)
+    input.blur()
+
+    expect(fireEvent.keyDown(document.body, { key: 'Tab' })).toBe(false)
+    expect(guide()).not.toBeNull() // Tab은 이어 하지도 않는다
+    fireEvent.keyDown(document.body, { key: 'Enter' })
+
+    expect(countByState('correct')).toBe(1)
+    expect(guide()).toBeNull()
+    expect(document.activeElement).toBe(input)
+  })
+
+  test('Tab 다음의 Enter로 판이 끝나면 처음부터 다시 하지 않고 결과가 남는다', () => {
+    const { input, type, nexts } = setupCode('a\n')
+    input.addEventListener('keydown', () => flushSync(() => {}))
+    type('a')
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(resultRegion()).not.toBeNull()
+    expect(nexts).toHaveLength(0)
+  })
+
+  test('결과 화면에서 Tab 다음 Enter는 같은 글을 처음부터 다시 한다', () => {
+    const { input, type, nexts } = setupCode('ab')
+    type('ab')
+
+    expect(fireEvent.keyDown(input, { key: 'Tab' })).toBe(false)
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(resultRegion()).toBeNull()
+    expect(countByState('pending')).toBe(2)
+    expect(nexts).toHaveLength(0)
+  })
+
+  test('Esc 메뉴의 이어 하기를 누르면 이어 하고, 그 뒤의 Tab 다음 Enter는 다시 판 입력이다', () => {
+    const { input, type } = setupCode('a\nb')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.click(screen.getByRole('button', { name: '이어 하기' }))
+    fireEvent.keyDown(input, { key: 'Enter' })
+
+    expect(menu()).toBeNull()
+    expect(countByState('correct')).toBe(2)
+  })
+
+  test('입력기가 한글 상태이면 영어 글처럼 한/영 안내를 띄운다. 첫 입력은 무시하고, 치는 중에는 오타다', () => {
+    const { input, type, advance } = setupCode('a;b')
+
+    compose(input, 'ㅁ')
+    expect(mismatchGuide()).not.toBeNull()
+    fireEvent.compositionEnd(input, { data: 'ㅁ' })
+    advance(3_000)
+    expect(countByState('pending')).toBe(3)
+    expect(metric('시간')).toBe('0:00')
+
+    type('a')
+    expect(mismatchGuide()).toBeNull()
+
+    compose(input, 'ㅁ') // 기호 자리의 한글도 불일치다
+    fireEvent.compositionEnd(input, { data: 'ㅁ' })
+
+    expect(mismatchGuide()).not.toBeNull()
+    expect(charAt(1).getAttribute('data-state')).toBe('incorrect')
+  })
+
+  test('Caps Lock이 켜진 채 치면 Enter에서도 안내가 뜨고, 끄고 치면 사라진다', () => {
+    const { input, type } = setupCode('a\nbc')
+    const capsLockGuide = () => screen.queryByText('Caps Lock이 켜져 있습니다')
+    type('a')
+    expect(capsLockGuide()).toBeNull()
+
+    fireEvent.keyDown(input, { key: 'Enter', modifierCapsLock: true })
+    expect(capsLockGuide()).not.toBeNull()
+    expect(charAt(1).getAttribute('data-state')).toBe('correct')
+
+    fireEvent.keyDown(input, { key: 'b', modifierCapsLock: false })
+    fireEvent.input(input, { target: { value: 'b' }, data: 'b', inputType: 'insertText' })
+    expect(capsLockGuide()).toBeNull()
+  })
+})
+
+test('한국어 글에서 Enter는 판 입력이 아니다', () => {
+  const { input, type } = setup()
+  type('죽')
+
+  fireEvent.keyDown(input, { key: 'Enter' })
+
+  expect(countByState('incorrect')).toBe(0)
+  expect(countByState('correct')).toBe(1)
+})
+
+test('한국어 글에는 줄 번호가 없다', () => {
+  setup()
+
+  expect(document.querySelector('[data-line-number]')).toBeNull()
 })

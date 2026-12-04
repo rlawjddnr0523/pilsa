@@ -23,6 +23,35 @@ main {
   margin: 0;
 }
 
+/* 코드 글은 편집기 모양이다. 원문의 줄 모양을 그대로 두고, 좁은 창에서는 긴 줄을 보기에만 접는다. */
+.source[data-code] {
+  font-size: 18px;
+  line-height: 1.8;
+  min-height: 0;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 줄 번호 자리를 왼쪽에 비운다. 빈 줄도 한 줄 높이를 차지한다. */
+.source[data-code] .line {
+  position: relative;
+  min-height: 1.8em;
+  padding-left: 5ch;
+}
+
+/* 줄 번호는 원문의 줄마다 첫 화면 줄에 한 번만 붙는다. */
+.source[data-code] .line::before {
+  content: attr(data-line-number);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3ch;
+  text-align: right;
+  color: var(--pending);
+  user-select: none;
+}
+
 .probe {
   position: absolute;
   visibility: hidden;
@@ -48,7 +77,58 @@ main {
   background: var(--incorrect-background);
 }
 
-/* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(2.4배)이 이 자리를 담는다. */
+/* 코드 글의 자동 입력 기호. 점선 테두리로 구별한다. 건너뛰면 치지 않은 글자처럼 흐린 채로 남는다. */
+.char[data-auto-closer] {
+  outline: 1px dashed var(--pending);
+  outline-offset: -2px;
+}
+
+.char[data-state='skipped'] {
+  color: var(--pending);
+}
+
+/*
+ * 코드 글의 문법 색. 맞게 친 글자는 진한 문법 색, 안 친 글자와 건너뛴 글자는 배경을 섞은 흐린 문법 색이다.
+ * 틀린 글자는 문법 색 없이 위의 틀림 색을 쓴다.
+ */
+.char[data-syntax='keyword'] {
+  --syntax: var(--syntax-keyword);
+}
+
+.char[data-syntax='type'] {
+  --syntax: var(--syntax-type);
+}
+
+.char[data-syntax='function'] {
+  --syntax: var(--syntax-function);
+}
+
+.char[data-syntax='number'] {
+  --syntax: var(--syntax-number);
+}
+
+.char[data-syntax='string'] {
+  --syntax: var(--syntax-string);
+}
+
+.char[data-syntax='comment'] {
+  --syntax: var(--syntax-comment);
+}
+
+.char[data-syntax='preprocessor'] {
+  --syntax: var(--syntax-preprocessor);
+}
+
+.char[data-syntax][data-state='correct'] {
+  color: var(--syntax);
+}
+
+.char[data-syntax][data-state='pending'],
+.char[data-syntax][data-state='skipped'] {
+  color: color-mix(in srgb, var(--syntax) var(--syntax-pending-strength), var(--background));
+}
+
+/* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(한국어와 영어 2.4배, 코드 1.8배)이 이 자리를 담는다. */
 .typed {
   position: absolute;
   bottom: 85%;
@@ -59,6 +139,11 @@ main {
   color: var(--incorrect);
   white-space: pre;
   pointer-events: none;
+}
+
+/* 줄 간격이 좁은 코드 글은 조금 내려, 실제로 친 글자가 제 줄 높이를 벗어나 윗줄에 겹치지 않게 한다. */
+.source[data-code] .typed {
+  bottom: 80%;
 }
 
 /* 조합 중 글자. 아직 목표 글자로 이어질 수 있으면 중립, 이미 어긋났으면 빨간 밑줄이다. */
