@@ -22,9 +22,17 @@ _Avoid_: 사용자 글, 커스텀 글
 원문이 쓰인 언어. 한국어, 영어, C, Java가 있다.
 _Code_: Language ('ko' | 'en' | 'c' | 'java'), DEFAULT_LANGUAGE (따로 정하지 않은 원문의 언어)
 
+**줄글**:
+언어가 한국어나 영어인 원문.
+_Code_: proseLanguages
+
 **코드 글**:
 언어가 C나 Java인 원문.
 _Code_: CodeLanguage, isCodeLanguage
+
+**문법 색**:
+코드 글에서 문법 분석으로 알아낸 종류(키워드, 문자열, 숫자, 주석 등)에 따라 글자에 입히는 색. 안 친 글자와 건너뛴 자동 입력 기호는 흐리게, 맞게 친 글자는 진하게 보인다.
+_Code_: syntaxColors, SyntaxKind, codeSyntax (코드 언어별 문법 분석기)
 
 **친 글**:
 이번 세션에 한 글자라도 입력을 시작한 내장 글. 무작위 선택에서 빠진다.
@@ -106,10 +114,10 @@ _Code_: scriptMismatch (판 상태), isScriptMismatch
 
 **Caps Lock 안내**:
 영어 글과 코드 글에서 Caps Lock이 켜진 채 입력하면 띄우는 안내. 입력은 평소처럼 판정한다.
-_Code_: capsLock (입력 이벤트와 판 상태)
+_Code_: capsLock (입력 이벤트와 판 상태), CharRules.warnsCapsLock
 
 **언어별 글자 규칙**:
-언어마다 다른 조합 중 글자 판정, 오타 쌍 만들기, 타수 세기를 묶은 것.
+언어마다 다른 조합 중 글자 판정, 한/영 불일치 판정, Caps Lock 안내 여부, 오타 쌍 만들기, 타수 세기를 묶은 것.
 _Code_: CharRules, charRulesOf
 
 **타이머**:
