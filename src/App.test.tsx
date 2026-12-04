@@ -1,8 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { App } from './App'
+import { builtinCTexts } from './builtin-c-texts'
 import { builtinEnglishTexts } from './builtin-english-texts'
-import { builtinTexts } from './builtin-texts'
+import { builtinJavaTexts } from './builtin-java-texts'
+import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { toJamo, toSyllable } from './hangul'
 
 afterEach(cleanup)
@@ -369,11 +371,171 @@ test('자주 틀린 자모는 이번 세션에 친 판들의 오타 쌍 전체�
   expect(frequentJamo()).toEqual([`${medial} 2번`])
 })
 
-test('언어 선택에는 코드 언어가 아직 나오지 않는다', () => {
-  render(<App random={() => 0} />)
+const radiosIn = (group: string) =>
+  within(screen.getByRole('radiogroup', { name: group }))
+    .getAllByRole<HTMLInputElement>('radio')
+    .map((radio) => radio.parentElement!.textContent)
 
+const codeChoice = (name: string) =>
+  within(screen.getByRole('radiogroup', { name: '코드 언어' })).getByRole<HTMLInputElement>('radio', {
+    name,
+  })
+
+/** 화면의 코드가 이 글의 첫 부분인지 본다. 코드 화면은 앞의 15줄만 보여준다. */
+function expectCodeText(text: BuiltinText) {
+  const shown = shownLines().map((line) => line!.replace(/↵$/, ''))
+  expect(shown).toEqual(text.source.split('\n').slice(0, 15))
+}
+
+test('언어 선택은 한국어, 영어, 코드이고, 코드를 골라야 C와 Java 선택이 나온다', () => {
+  render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 
-  const choices = within(screen.getByRole('radiogroup', { name: '언어' })).getAllByRole('radio')
-  expect(choices.map((choice) => (choice as HTMLInputElement).value)).toEqual(['ko', 'en'])
+  expect(radiosIn('언어')).toEqual(['한국어', '영어', '코드'])
+  expect(screen.queryByRole('radiogroup', { name: '코드 언어' })).toBeNull()
+
+  fireEvent.click(languageChoice('코드'))
+
+  expect(languageChoice('코드').checked).toBe(true)
+  expect(radiosIn('코드 언어')).toEqual(['C', 'Java'])
+})
+
+test('코드를 처음 고르면 C 무작위 글로 판이 시작되고 목록은 열린 채 남는다', () => {
+  render(<App random={() => 0.999} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+
+  fireEvent.click(languageChoice('코드'))
+
+  expect(codeChoice('C').checked).toBe(true)
+  expectCodeText(builtinCTexts.at(-1)!)
+  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+  expect(document.activeElement).toBe(practiceInput())
+})
+
+test('Java를 고르면 Java 무작위 글로 판이 시작되고 목록은 열린 채 남는다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('코드'))
+
+  fireEvent.click(codeChoice('Java'))
+
+  expect(languageChoice('코드').checked).toBe(true)
+  expect(codeChoice('Java').checked).toBe(true)
+  expectCodeText(builtinJavaTexts[0]!)
+  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+})
+
+test('같은 세션에서 코드를 다시 고르면 마지막에 고른 코드 언어가 나온다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('코드'))
+  fireEvent.click(codeChoice('Java'))
+  fireEvent.click(languageChoice('영어'))
+
+  fireEvent.click(languageChoice('코드'))
+
+  expect(codeChoice('Java').checked).toBe(true)
+  expectCodeText(builtinJavaTexts[0]!)
+
+  // C로 바꾼 뒤에는 C가 마지막에 고른 코드 언어다.
+  fireEvent.click(codeChoice('C'))
+  fireEvent.click(languageChoice('한국어'))
+  fireEvent.click(languageChoice('코드'))
+
+  expect(codeChoice('C').checked).toBe(true)
+  expectCodeText(builtinCTexts[0]!)
+})
+
+const columnHeaders = () =>
+  within(screen.getByRole('region', { name: '글 목록' }))
+    .getAllByRole('columnheader')
+    .map((header) => header.textContent)
+
+const rowCells = (title: string) =>
+  within(
+    within(screen.getByRole('region', { name: '글 목록' })).getByRole('row', {
+      name: new RegExp(title),
+    }),
+  )
+    .getAllByRole('cell')
+    .map((cell) => cell.textContent)
+
+test.each([
+  ['C', builtinCTexts],
+  ['Java', builtinJavaTexts],
+] as const)('%s 글 목록은 제목, 작가, 줄 수를 보여준다', (name, texts) => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('코드'))
+  fireEvent.click(codeChoice(name))
+
+  expect(columnHeaders()).toEqual(['제목', '작가', '줄 수'])
+  expect(listedTitles()).toEqual(texts.map((text) => text.title))
+  for (const text of texts) {
+    // 빈 줄도 센다. 편집기 화면의 마지막 줄 번호와 같다.
+    const lineCount = text.source.match(/\n/g)!.length + 1
+    expect(rowCells(text.title)).toEqual([text.title, 'pilsa', String(lineCount)])
+  }
+})
+
+test('한국어와 영어 목록의 열은 제목, 작가, 글자 수, 언어 그대로다', () => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  expect(columnHeaders()).toEqual(['제목', '작가', '글자 수', '언어'])
+
+  fireEvent.click(languageChoice('영어'))
+
+  expect(columnHeaders()).toEqual(['제목', '작가', '글자 수', '언어'])
+})
+
+test('코드 목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', () => {
+  const target = builtinCTexts.at(-1)!
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('코드'))
+
+  fireEvent.click(screen.getByRole('button', { name: target.title }))
+
+  expectCodeText(target)
+  expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
+})
+
+test('입력을 시작한 C 글은 C 무작위에서만 빠지고, Java는 따로 센다', () => {
+  render(<App random={() => 0} />)
+  chooseLanguage('코드')
+  type(builtinCTexts[0]!.source[0]!)
+
+  startRandom()
+  expectCodeText(builtinCTexts[1]!)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(codeChoice('Java'))
+  expectCodeText(builtinJavaTexts[0]!)
+
+  type(builtinJavaTexts[0]!.source[0]!)
+  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+  expectCodeText(builtinJavaTexts[1]!)
+
+  // C로 돌아가면 C에서 친 첫 글만 빠져 있다.
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(codeChoice('C'))
+  expectCodeText(builtinCTexts[1]!)
+})
+
+test.each([
+  ['C', builtinCTexts],
+  ['Java', builtinJavaTexts],
+] as const)('%s 결과 화면의 Enter는 같은 언어의 다음 무작위 글을 시작한다', (name, texts) => {
+  render(<App random={() => 0} />)
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('코드'))
+  fireEvent.click(codeChoice(name))
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  type(texts[0]!.source[0]!)
+  quit()
+
+  fireEvent.keyDown(practiceInput(), { key: 'Enter' })
+
+  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expectCodeText(texts[1]!)
 })

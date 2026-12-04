@@ -1,4 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
+import { builtinCTexts } from '../src/builtin-c-texts'
+import { builtinJavaTexts } from '../src/builtin-java-texts'
 import { startWithText } from './practice-text'
 
 /** E2E에서 칠 고정 C 원문. 들여쓰기, 빈 줄, 파일 끝의 줄바꿈이 들어 있다. */
@@ -60,15 +62,47 @@ test('Enter 오타와 Enter 자리의 오타가 보인다', async ({ page }) => 
 })
 
 test('판을 끝낸 Enter는 다음 글로 넘어가지 않는다', async ({ page }) => {
-  const errors: Error[] = []
-  page.on('pageerror', (error) => errors.push(error))
   await startCode(page, 'ab')
 
   await page.keyboard.type('a\n') // 마지막 'b' 자리를 Enter로 틀려 끝낸다
 
+  // 다음 글을 불렀다면 결과 화면이 사라지고 다른 원문이 보인다.
   await expect(result(page)).toBeVisible()
-  // 아직 코드 내장 글이 없어, 다음 글을 요청했다면 고를 글이 없다는 오류가 난다.
-  expect(errors).toEqual([])
+  await expect(page.locator('.line')).toHaveText(['ab'])
+})
+
+test('언어 선택에서 코드를 고르면 C 내장 글로 시작하고, Java로 바꾸고 결과에서 Enter로 다음 Java 글을 친다', async ({
+  page,
+}) => {
+  // 글은 무작위로 고른다. 난수를 고정해 안 친 글의 첫 편이 나오게 한다.
+  await page.addInitScript(() => {
+    Math.random = () => 0
+  })
+  await page.goto('/')
+  await page.getByRole('button', { name: '글 목록' }).click()
+  await page.getByRole('radio', { name: '코드' }).check()
+
+  const list = page.getByRole('region', { name: '글 목록' })
+  const codeChoice = page.getByRole('radiogroup', { name: '코드 언어' })
+  await expect(codeChoice.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
+  await expect(list.getByRole('columnheader')).toHaveText(['제목', '작가', '줄 수'])
+  const firstLine = (source: string) => `${source.split('\n')[0]}↵`
+  await expect(page.locator('.line').first()).toHaveText(firstLine(builtinCTexts[0]!.source))
+
+  await codeChoice.getByRole('radio', { name: 'Java' }).check()
+
+  await expect(page.locator('.line').first()).toHaveText(firstLine(builtinJavaTexts[0]!.source))
+  await expect(list).toBeVisible()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+
+  await page.keyboard.type(builtinJavaTexts[0]!.source[0]!)
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '그만두기' }).click()
+  await expect(result(page)).toBeVisible()
+  await page.keyboard.press('Enter')
+
+  await expect(result(page)).toHaveCount(0)
+  await expect(page.locator('.line').first()).toHaveText(firstLine(builtinJavaTexts[1]!.source))
 })
 
 test('자동 입력 기호는 건너뛸 수 있고, 남은 것이 자동 입력 기호뿐이면 Enter로 끝난다', async ({

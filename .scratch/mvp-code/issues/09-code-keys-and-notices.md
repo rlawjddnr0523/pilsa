@@ -20,3 +20,7 @@ Status: 에이전트-준비
 - 코드 글의 Tab+Enter는 지금 한국어처럼 치는 중에도 다시 시작한다(spec과 다름). `Practice.tsx`의 `takesEnter` 조건 `!tabPressed`와 문서 keydown 처리기의 `enter && afterTab`을 함께 고친다.
 - `Practice.test.tsx`의 "Tab 다음 Enter는 한국어 글처럼 처음부터 다시 한다"(코드 글)는 이 이슈에서 바꿀 동작을 고정하고 있다.
 - Safari의 한글 입력 상태에서 조합을 확정하는 Enter(keyCode 229)는 판 입력으로 받지 않는다. 실제 Safari에서는 확인하지 않았다.
+
+### 2026-12-04 · #08에서 넘기는 것
+
+- 코드 내장 글이 목록과 무작위에 연결됐다. 코드 글 결과 화면의 Enter는 같은 코드 언어의 다음 무작위 글을 시작한다. 그래서 `e2e/type-code.spec.ts`의 "판을 끝낸 Enter는 다음 글로 넘어가지 않는다"는 같은 원문의 결과 화면이 남는지로 확인하게 바꿨다.
