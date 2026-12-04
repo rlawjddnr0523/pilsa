@@ -1,4 +1,4 @@
-// 언어별 글자 규칙: 판 엔진이 판의 언어를 보고 고르는, 언어마다 다른 판정과 측정 방법을 한곳에 모은다.
+// 언어별 글자 규칙: 판 엔진이 판의 언어를 보고 고르는, 언어마다 다른 판정, 안내, 측정 방법을 한곳에 모은다.
 // 판정 자체(확정된 글자를 원문 글자와 견주기), 지우기, 단어 지우기, 정확도는 판 엔진이 한다.
 // 이 가운데 코드 글에서만 다른 것(단어 지우기의 경계, 자동 들여쓰기, 자동 닫힘)도 판 엔진에 있다.
 
@@ -14,6 +14,8 @@ export interface CharRules {
   isScriptMismatch(expected: string, typed: string): boolean
   /** 오타 하나(원문 글자 expected 자리에 typed를 확정)에서 나온 오타 쌍 */
   typoPairsOf(expected: string, typed: string): TypoPair[]
+  /** Caps Lock이 켜진 채 입력하면 Caps Lock 안내를 띄우는지 */
+  readonly warnsCapsLock: boolean
   /** 맞게 친 글자들의 타수(키 입력 수). Shift는 세지 않는다. */
   countKeystrokes(text: string): number
 }
@@ -24,6 +26,8 @@ const korean: CharRules = {
     canLeadTo(composing, target, next) ? 'neutral' : 'incorrect',
   // 목표 글자와 입력이 한글/라틴으로 갈릴 때만이다. 공백, 숫자, 문장부호 자리는 보지 않는다.
   isScriptMismatch,
+  // 한글은 Caps Lock에 따라 달라지지 않는다.
+  warnsCapsLock: false,
   /**
    * 원문 글자와 실제로 친 글자를 초성, 중성, 종성 자리별로 견주어 틀린 자리마다 오타 쌍을 만든다.
    * 한글 음절이 아닌 글자는 글자 전체를 한 자리로 본다. 한쪽에만 있는 자리는 빈 문자열과 짝짓는다.
@@ -47,6 +51,7 @@ const english: CharRules = {
   composingStatus: (composing) => (composing === '' ? 'neutral' : 'incorrect'),
   // 영어 글과 코드 글에서는 목표 글자가 숫자, 공백, 문장부호여도 한글이 들어오면 입력기가 한글 상태다.
   isScriptMismatch: (_, typed) => isHangul(typed),
+  warnsCapsLock: true,
   typoPairsOf: (expected, typed) => [{ expectedJamo: expected, typedJamo: typed }],
   countKeystrokes: (text) => Array.from(text).length,
 }
