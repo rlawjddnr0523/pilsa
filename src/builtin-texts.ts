@@ -10,7 +10,7 @@ export interface BuiltinText {
   /** 저작권 근거 */
   readonly copyrightBasis: string
   readonly language: Language
-  /** 원문. 줄바꿈과 문단 구분 없이 공백 한 칸으로 이어 붙인 상태다. */
+  /** 원문. 한국어와 영어는 줄바꿈과 문단 구분 없이 공백 한 칸으로 이어 붙인 상태고, 코드 글은 줄 구조를 유지한다. */
   readonly source: string
 }
 

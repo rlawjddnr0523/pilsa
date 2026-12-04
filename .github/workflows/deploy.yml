@@ -19,6 +19,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      # 내장 코드 글이 컴파일되지 않으면 실패한다. ubuntu-latest의 cc(gcc)를 쓴다.
+      - run: npm run test:compile
       - run: npx playwright install --with-deps chromium
       # E2E의 웹서버가 빌드하므로 dist/는 E2E를 통과한 결과물이다.
       - run: npm run test:e2e
