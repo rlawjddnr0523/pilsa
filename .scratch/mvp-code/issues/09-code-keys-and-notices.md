@@ -12,3 +12,11 @@ Status: 에이전트-준비
 - [ ] 자동완성은 없다
 - [ ] 한/영 불일치와 Caps Lock 안내가 영어 글과 같게 동작한다 (CDP E2E 포함)
 - [ ] 한국어와 영어 글의 Tab+Enter는 그대로다 (기존 테스트 통과)
+
+## Comments
+
+### 2026-12-04 · #02에서 넘기는 것
+
+- 코드 글의 Tab+Enter는 지금 한국어처럼 치는 중에도 다시 시작한다(spec과 다름). `Practice.tsx`의 `takesEnter` 조건 `!tabPressed`와 문서 keydown 처리기의 `enter && afterTab`을 함께 고친다.
+- `Practice.test.tsx`의 "Tab 다음 Enter는 한국어 글처럼 처음부터 다시 한다"(코드 글)는 이 이슈에서 바꿀 동작을 고정하고 있다.
+- Safari의 한글 입력 상태에서 조합을 확정하는 Enter(keyCode 229)는 판 입력으로 받지 않는다. 실제 Safari에서는 확인하지 않았다.
