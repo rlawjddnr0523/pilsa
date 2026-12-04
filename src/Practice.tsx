@@ -201,11 +201,14 @@ export function Practice({
     if (started) onStart?.()
   }, [started, onStart])
   const paused = timer.pause !== null && !finished
+  const menuOpen = paused && timer.pause?.reason === 'menu'
   // 키 처리기는 한 번만 붙이므로, 바뀌는 값은 ref로 읽는다.
   const finishedRef = useRef(finished)
+  const menuOpenRef = useRef(menuOpen)
   const onNextRef = useRef(onNext)
   useEffect(() => {
     finishedRef.current = finished
+    menuOpenRef.current = menuOpen
     onNextRef.current = onNext
   })
 
@@ -239,11 +242,18 @@ export function Practice({
     input.focus()
     // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
     let tabPressed = false
+    // 지금 Tab 다음 Enter로 다시 시작할 수 있는지. 코드 글은 Enter가 판 입력이라, 치는 중에는 안 되고
+    // Esc 메뉴가 열려 있을 때와 결과 화면에서만 된다.
+    const canRestartByKeys = () => !code || finishedRef.current || menuOpenRef.current
     const detach = attachInputAdapter(
       input,
       (event) => dispatch({ type: 'input', input: event, at: clock.now() }),
       // 코드 글의 Enter는 판 입력이다. 결과 화면의 Enter와 다시 시작의 Enter는 아니다.
-      { takesEnter: code ? () => !finishedRef.current && !tabPressed : undefined },
+      {
+        takesEnter: code
+          ? () => !finishedRef.current && !(tabPressed && canRestartByKeys())
+          : undefined,
+      },
     )
     const stopTicking = clock.every(TICK_MS, () => dispatch({ type: 'tick', at: clock.now() }))
 
@@ -269,7 +279,7 @@ export function Practice({
         // 포커스가 다른 곳으로 옮겨 가지 않게 막는다.
         event.preventDefault()
         tabPressed = true
-      } else if (enter && afterTab) {
+      } else if (enter && afterTab && canRestartByKeys()) {
         dispatch({ type: 'restart', at: clock.now() })
       } else if (enter && finishedRef.current && !event.repeat) {
         // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
@@ -391,7 +401,7 @@ export function Practice({
           <div className="pause-guide" role="status">
             클릭하거나 아무 키나 눌러 계속
           </div>
-          {timer.pause?.reason === 'menu' && (
+          {menuOpen && (
             <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
               <button type="button" onClick={() => onMenu('resume')}>
                 이어 하기

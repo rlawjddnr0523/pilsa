@@ -32,7 +32,7 @@
 | 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 병합됨 | |
 | 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 병합됨 | |
 | 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 작업 가능 | |
-| 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 작업 가능 | |
+| 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 테스트 중 | |
 | 10 | [코드 결과 화면](issues/10-code-result-screen.md) | 에이전트 | 02 | 작업 가능 | |
 
 ## 이슈 순서
@@ -59,6 +59,8 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-04 · #09 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 657개), E2E(CDP 포함)는 파일만 작성(PR CI에서 확인), 앱 내장 브라우저로 Tab 동작 확인, `mvp-code` 병합 전
+- 2026-12-04 · #09 · 작업 가능 → 작업 중 · TDD로 구현 시작
 - 2026-12-04 · #04 · 테스트 중 → 병합됨 · `mvp-code`에 병합, E2E는 PR CI에서 미확인
 - 2026-12-04 · #04 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 650개), E2E는 파일만 작성(PR CI에서 확인), 앱 내장 브라우저로 동작 확인, `mvp-code` 병합 전
 - 2026-12-04 · #04 · 작업 가능 → 작업 중 · TDD로 구현 시작
