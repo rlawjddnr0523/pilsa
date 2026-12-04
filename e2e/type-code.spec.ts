@@ -106,3 +106,66 @@ test('코드 글에서도 Esc 메뉴가 열리고 그만두면 부분 결과가 
 
   await expect(result(page)).toContainText('부분 결과')
 })
+
+test('코드 글은 글자 18px, 줄 간격 1.8배이고, 실제로 친 글자가 윗줄과 겹치지 않는다', async ({
+  page,
+}) => {
+  await startCode(page, 'ab\ncd')
+  const source = page.locator('.source')
+  await expect(source).toHaveCSS('font-size', '18px')
+  await expect(source).toHaveCSS('line-height', '32.4px')
+
+  await page.keyboard.type('ab\nx') // 둘째 줄의 첫 글자를 틀린다
+
+  const line = (await page.locator('.line').nth(1).boundingBox())!
+  const typed = (await page.locator('.typed').boundingBox())!
+  // 실제로 친 글자는 제 줄의 높이 안에 있다. 0.5px은 화면 좌표의 반올림 몫이다.
+  expect(typed.y).toBeGreaterThanOrEqual(line.y - 0.5)
+})
+
+/** 'l1;'부터 'l<count>;'까지의 원문 */
+const numbered = (count: number) => Array.from({ length: count }, (_, i) => `l${i + 1};`).join('\n')
+
+const lineNumbers = (page: Page) =>
+  page.locator('.line').evaluateAll((els) => els.map((el) => el.getAttribute('data-line-number')))
+
+const range = (first: number, last: number) =>
+  Array.from({ length: last - first + 1 }, (_, i) => String(first + i))
+
+test('줄 번호가 보이고, 긴 글은 커서를 따라 올라가 끝에서는 마지막 15줄이 보인다', async ({
+  page,
+}) => {
+  await startCode(page, numbered(20))
+
+  expect(await lineNumbers(page)).toEqual(range(1, 15))
+  // 줄 번호는 CSS가 속성 값을 그린다.
+  const drawn = await page
+    .locator('.line')
+    .first()
+    .evaluate((el) => getComputedStyle(el, '::before').content)
+  expect(drawn).not.toBe('none')
+
+  await page.keyboard.type(`${numbered(8)}\n`) // 커서가 9번째 줄로 간다
+  expect(await lineNumbers(page)).toEqual(range(2, 16))
+
+  await page.keyboard.type(numbered(20).slice(numbered(8).length + 1))
+  await expect(result(page)).toBeVisible()
+  expect(await lineNumbers(page)).toEqual(range(6, 20))
+})
+
+test('좁은 창에서는 긴 줄이 보기에만 접히고, 줄 번호와 Enter는 늘지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 700 })
+  const long = 'int total = first + second + third + fourth + fifth;'
+  await startCode(page, `${long}\nx;`)
+  const lines = page.locator('.line')
+
+  await expect(lines).toHaveCount(2)
+  const height = async (n: number) => (await lines.nth(n).boundingBox())!.height
+  expect(await height(0)).toBeGreaterThan((await height(1)) * 1.5)
+  // 접힌 줄이 화면 밖으로 넘치지 않는다.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  await page.keyboard.type(`${long}\nx;`)
+
+  await expect(result(page).getByRole('definition').nth(1)).toHaveText('100%')
+})
