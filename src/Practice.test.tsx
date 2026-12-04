@@ -773,6 +773,36 @@ describe('코드 글', () => {
     expect(ended[0]).toMatchObject({ language: 'c', completed: true })
   })
 
+  test('여는 기호를 맞게 치면 짝 자리가 자동 입력 기호로 보이고, 건너뛰면 건너뛴 상태로 보인다', () => {
+    const { type } = setupCode('f(x);\n}')
+
+    type('f(')
+
+    expect(charAt(3).hasAttribute('data-auto-closer')).toBe(true)
+    expect(charAt(3).getAttribute('data-state')).toBe('pending')
+    expect(document.querySelectorAll('[data-auto-closer]')).toHaveLength(1)
+
+    type('x;')
+
+    expect(charAt(3).getAttribute('data-state')).toBe('skipped')
+    expect(cursorIndex()).toBe(5)
+  })
+
+  test('남은 자리가 자동 입력 기호뿐이면 Enter로 판을 끝내고, 그 Enter는 다음 글로 넘어가지 않는다', () => {
+    const { input, type, nexts, ended } = setupCode('a {\n    b;\n}')
+    input.addEventListener('keydown', () => flushSync(() => {}))
+
+    type('a {\nb;\n')
+    expect(resultRegion()).toBeNull()
+
+    type('\n')
+
+    expect(resultRegion()).not.toBeNull()
+    expect(resultValue('정확도')).toBe('100%')
+    expect(ended[0]).toMatchObject({ completed: true })
+    expect(nexts).toHaveLength(0)
+  })
+
   test('마지막 자리를 Enter로 틀려 끝낸 그 Enter는 다음 글로 넘어가지 않는다', () => {
     const { input, type, nexts } = setupCode('ab')
     // 실제 브라우저는 입력란의 처리기와 문서의 처리기 사이에 화면을 갱신한다.

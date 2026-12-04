@@ -20,6 +20,8 @@
     "test:e2e": "NODE_USE_SYSTEM_CA=0 playwright test"
   },
   "dependencies": {
+    "@lezer/cpp": "^1.1.6",
+    "@lezer/java": "^1.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

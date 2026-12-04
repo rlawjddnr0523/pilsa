@@ -265,6 +265,189 @@ describe('한/영 불일치와 Caps Lock 안내', () => {
   })
 })
 
+/** 지금 자동 입력 기호인 자리들 */
+const autoClosers = (state: AttemptState) =>
+  state.chars.flatMap((char, i) => (char.autoCloser ? [i] : []))
+
+describe('자동 닫힘', () => {
+  test.each([
+    ['f(x);', 'f(', 3],
+    ['a[i];', 'a[', 3],
+    ['{ y; }', '{', 5],
+    ['s = "ab";', 's = "', 7],
+    ["c = 'a';", "c = '", 6],
+  ])('%s: 여는 기호를 맞게 치면 짝 자리가 자동 입력 기호가 된다', (source, typed, closer) => {
+    const state = play(source, [confirm(typed)])
+
+    expect(autoClosers(state)).toEqual([closer])
+    expect(state.chars[closer]!.status).toBe('pending')
+  })
+
+  test('Java 글도 같다', () => {
+    expect(autoClosers(play('g(s, "x");', [confirm('g(s, "')], 'java'))).toEqual([7, 8])
+  })
+
+  test('<는 자동 닫힘이 없다', () => {
+    expect(autoClosers(play('a<b>;', [confirm('a<')]))).toEqual([])
+  })
+
+  test.each([
+    ['// f(x)\nx;', '// f('],
+    ['/* [a] */ x;', '/* ['],
+    ["// it's\nx;", '// it'],
+  ])('%s: 주석 안에서는 자동 닫힘이 없다', (source, typed) => {
+    expect(autoClosers(play(source, [confirm(typed)]))).toEqual([])
+  })
+
+  test('Java 주석 안에서도 없다', () => {
+    expect(autoClosers(play('/** a { */\nx;', [confirm('/** a {')], 'java'))).toEqual([])
+  })
+
+  test('문자열 안의 여는 기호는 자동 닫힘이 없고, 문자열을 여는 따옴표만 닫힌다', () => {
+    expect(autoClosers(play('"(a)";', [confirm('"(')]))).toEqual([4])
+    expect(autoClosers(play("c = '(';", [confirm("c = '(")]))).toEqual([6])
+    expect(autoClosers(play('s = "{";', [confirm('s = "{')], 'java'))).toEqual([6])
+  })
+
+  test('문자열 속 따옴표는 짝이 아니다', () => {
+    expect(autoClosers(play(String.raw`p("a\"b");`, [confirm('p("')]))).toEqual([7, 8])
+  })
+
+  test('여러 줄에 걸친 {}와 혼자 한 줄에 있는 }도 같다', () => {
+    const source = 'int f() {\n    return 0;\n}'
+    const state = play(source, [confirm('int f() {')])
+
+    expect(autoClosers(state)).toEqual([source.length - 1])
+  })
+
+  test('글자 너비가 둘인 글자가 앞에 있어도 짝 자리가 맞다', () => {
+    const source = '/* 😀 */ f(x);'
+    const state = play(source, [confirm('/* 😀 */ f(')])
+
+    expect(state.chars[autoClosers(state)[0]!]!.expected).toBe(')')
+  })
+
+  test('자동 입력 기호 자리에서 그 기호를 치면 친 글자가 된다', () => {
+    const state = play('f(x);', [confirm('f(x)')])
+
+    expect(state.chars[3]).toMatchObject({ status: 'correct', typed: ')' })
+    expect(autoClosers(state)).toEqual([])
+    expect(state.cursor).toBe(4)
+  })
+
+  test('다음 글자를 치면 사이의 자동 입력 기호를 건너뛴다', () => {
+    const state = play('f(g(x));\ny', [confirm('f(g(x;')])
+
+    expect(statuses(state).slice(5, 8)).toEqual(['skipped', 'skipped', 'correct'])
+    expect(state.cursor).toBe(8)
+  })
+
+  test('줄바꿈도 다음 글자다', () => {
+    const state = play('if (a) {\n    f(x)\n}', [confirm('if (a) {\nf(x\n')])
+
+    expect(state.chars[16]!.status).toBe('skipped')
+    expect(state.chars[17]!.status).toBe('correct')
+    expect(state.cursor).toBe(18)
+    expect(autoClosers(state)).toEqual([16, 18])
+  })
+
+  test('그 기호도 다음 글자도 아니면 커서 자리의 오타다', () => {
+    const state = play('f(x);\ny', [confirm('f(xz')])
+
+    expect(state.chars[3]).toMatchObject({ status: 'incorrect', typed: 'z' })
+    expect(state.cursor).toBe(4)
+    expect(state.typoPairs).toEqual([{ expectedJamo: ')', typedJamo: 'z' }])
+  })
+
+  test('다음 다음 글자를 쳐도 건너뛰지 않는다', () => {
+    const state = play('f(x);\ny', [confirm('f(x\n')])
+
+    expect(state.chars[3]).toMatchObject({ status: 'incorrect', typed: '\n' })
+  })
+
+  test('여는 기호를 틀리게 치면 자동 닫힘이 없다', () => {
+    expect(autoClosers(play('f(x);', [confirm('f[')]))).toEqual([])
+  })
+
+  test('여는 기호를 지우면 자동 입력 표시도 사라진다', () => {
+    expect(autoClosers(play('f(x);', [confirm('f('), deleteChar]))).toEqual([])
+    expect(autoClosers(play('f(x);', [confirm('f(x'), deleteWord, deleteWord]))).toEqual([])
+  })
+
+  test('건너뛴 뒤 지우면 직전에 친 글자로 돌아가고, 건너뛴 기호는 다시 자동 입력 기호가 된다', () => {
+    const state = play('f(g(x));\ny', [confirm('f(g(x;'), deleteChar])
+
+    expect(state.cursor).toBe(5)
+    expect(statuses(state).slice(4, 8)).toEqual(['correct', 'pending', 'pending', 'pending'])
+    expect(autoClosers(state)).toEqual([5, 6])
+  })
+
+  test('단어 지우기도 같다', () => {
+    const state = play('f(x);\ny', [confirm('f(x;'), deleteWord])
+
+    expect(state.cursor).toBe(3)
+    expect(autoClosers(state)).toEqual([3])
+    expect(statuses(state).slice(0, 5)).toEqual([
+      'correct',
+      'correct',
+      'correct',
+      'pending',
+      'pending',
+    ])
+  })
+
+  test('직접 친 자동 입력 기호를 지우면 다시 자동 입력 기호가 된다', () => {
+    const state = play('f(x);', [confirm('f(x)'), deleteChar])
+
+    expect(state.cursor).toBe(3)
+    expect(autoClosers(state)).toEqual([3])
+  })
+
+  test('자동 입력 기호 자리의 오타를 지우면 고친 오타로 세고 다시 자동 입력 기호가 된다', () => {
+    const state = play('f(x);', [confirm('f(xz'), deleteChar])
+
+    expect(state.fixedTypoCount).toBe(1)
+    expect(autoClosers(state)).toEqual([3])
+  })
+
+  test('직접 친 자동 입력 기호는 타수와 정확도에 넣고, 건너뛴 것은 둘 다에서 뺀다', () => {
+    const typed = resultOf(play('f(x);\ny', [confirm('f(x);\ny')]), at(60_000))
+    const skipped = resultOf(play('f(x);\ny', [confirm('f(x;\ny')]), at(60_000))
+
+    expect(typed.keystrokesPerMinute).toBeCloseTo(7)
+    expect(skipped.keystrokesPerMinute).toBeCloseTo(6)
+    expect(skipped.accuracy).toBe(1)
+    expect(skipped.completed).toBe(true)
+  })
+
+  test('남은 자리가 자동 입력 기호뿐이어도 저절로 끝나지 않는다', () => {
+    const state = play('f(g(x))', [confirm('f(g(x')])
+
+    expect(state.finishedAt).toBeNull()
+    expect(state.cursor).toBe(5)
+  })
+
+  test('남은 자리가 자동 입력 기호뿐이면 Enter를 치면 끝나고, 남은 기호는 건너뛴다', () => {
+    const state = play('f(g(x))', [confirm('f(g(x'), confirm('\n')])
+
+    expect(state.finishedAt).toBe(1000)
+    expect(statuses(state).slice(5)).toEqual(['skipped', 'skipped'])
+    expect(resultOf(state, at(1_000)).accuracy).toBe(1)
+  })
+
+  test('남은 자리가 자동 입력 기호뿐이면 그 기호를 쳐서 끝낸다', () => {
+    const one = play('f(g(x))', [confirm('f(g(x)')])
+    expect(one.finishedAt).toBeNull()
+
+    expect(play('f(g(x))', [confirm('f(g(x))')]).finishedAt).toBe(0)
+  })
+
+  test('한국어와 영어 글에는 자동 닫힘이 없다', () => {
+    expect(autoClosers(applyInput(startAttempt('f(x);', 'en'), confirm('f('), 0))).toEqual([])
+    expect(autoClosers(applyInput(startAttempt('(가)', 'ko'), confirm('('), 0))).toEqual([])
+  })
+})
+
 describe('언어', () => {
   test('C와 Java만 코드 언어다', () => {
     expect(languages.filter(isCodeLanguage)).toEqual(['c', 'java'])
