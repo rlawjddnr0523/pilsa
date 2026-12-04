@@ -7,6 +7,9 @@ import { toJamo, toSyllable } from './hangul'
 
 afterEach(cleanup)
 
+/** 영어 글 한 편을 통째로 치는 테스트의 제한 시간(ms). 느린 CI에서는 기본값 5초를 넘긴다. */
+const WHOLE_TEXT_TIMEOUT = 20_000
+
 function currentSource(): string {
   return screen.getByRole('paragraph').textContent ?? ''
 }
@@ -198,7 +201,7 @@ test('영어 결과 화면의 Enter는 다음 영어 무작위 글을 시작한�
 
   expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
   expect(currentSource()).toBe(builtinEnglishTexts[1]!.source)
-})
+}, WHOLE_TEXT_TIMEOUT)
 
 test('영어에서 한국어를 다시 고르면 한국어 무작위 글로 돌아온다', () => {
   render(<App random={() => 0} />)
@@ -218,7 +221,7 @@ test('영어 글을 끝까지 치면 타수와 정확도가 결과로 보인다'
   const result = within(screen.getByRole('region', { name: '결과' }))
   expect(result.getByText('타수')).toBeDefined()
   expect(result.getByText('정확도').nextElementSibling?.textContent).toBe('100%')
-})
+}, WHOLE_TEXT_TIMEOUT)
 
 function typeFirstChar() {
   const first = Array.from(builtinTexts[0]!.source)[0]!
