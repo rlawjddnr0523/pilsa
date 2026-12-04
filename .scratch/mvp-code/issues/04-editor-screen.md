@@ -20,3 +20,8 @@ Status: 에이전트-준비
 - 코드 글은 `line-break.ts`의 `sourceLines`로 원문의 **모든 줄**을 그린다(`.source[data-code]`). 15줄, 줄 번호, 접기는 아직 없다. 긴 줄은 접히지 않고, 긴 글은 커서를 따라 올라가지 않는다.
 - Enter 자리는 `↵`로 그리고, 빈 줄은 글자 없이 비어 있다. 빈 줄 높이는 `app.css`의 `.source[data-code] .line { min-height: 2.4em }`이라, 줄 간격을 바꾸면 함께 바꾼다.
 - `.source[data-code]`는 `tab-size: 4`다.
+
+### 2026-12-04 · #03에서 넘기는 것
+
+- 자동 입력 기호는 `.char[data-auto-closer]`에 `outline: 1px dashed`(안쪽 2px)로 그린다. 커서는 `box-shadow`라 겹쳐도 둘 다 보인다. 글자 크기나 줄 간격을 바꿀 때 테두리가 이웃 글자에 닿지 않는지 본다.
+- 판 엔진의 커서는 자동 입력 기호 위에 설 수 있다. 줄 스크롤의 커서 줄은 지금처럼 `attempt.cursor`로 찾으면 된다.
