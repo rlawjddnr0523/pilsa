@@ -87,6 +87,47 @@ main {
   color: var(--pending);
 }
 
+/*
+ * 코드 글의 문법 색. 맞게 친 글자는 진한 문법 색, 안 친 글자와 건너뛴 글자는 배경을 섞은 흐린 문법 색이다.
+ * 틀린 글자는 문법 색 없이 위의 틀림 색을 쓴다.
+ */
+.char[data-syntax='keyword'] {
+  --syntax: var(--syntax-keyword);
+}
+
+.char[data-syntax='type'] {
+  --syntax: var(--syntax-type);
+}
+
+.char[data-syntax='function'] {
+  --syntax: var(--syntax-function);
+}
+
+.char[data-syntax='number'] {
+  --syntax: var(--syntax-number);
+}
+
+.char[data-syntax='string'] {
+  --syntax: var(--syntax-string);
+}
+
+.char[data-syntax='comment'] {
+  --syntax: var(--syntax-comment);
+}
+
+.char[data-syntax='preprocessor'] {
+  --syntax: var(--syntax-preprocessor);
+}
+
+.char[data-syntax][data-state='correct'] {
+  color: var(--syntax);
+}
+
+.char[data-syntax][data-state='pending'],
+.char[data-syntax][data-state='skipped'] {
+  color: color-mix(in srgb, var(--syntax) var(--syntax-pending-strength), var(--background));
+}
+
 /* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(한국어와 영어 2.4배, 코드 1.8배)이 이 자리를 담는다. */
 .typed {
   position: absolute;
