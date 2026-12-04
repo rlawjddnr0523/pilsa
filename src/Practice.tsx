@@ -14,7 +14,7 @@ import {
 } from './attempt'
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
-import { DEFAULT_LANGUAGE, type Language } from './language'
+import { DEFAULT_LANGUAGE, isCodeLanguage, type CodeLanguage, type Language } from './language'
 import { breakLines, visibleLines } from './line-break'
 import {
   checkIdle,
@@ -35,12 +35,21 @@ const TICK_MS = 200
 const FREQUENT_JAMO_LIMIT = 5
 
 /** 언어에 따라 달라지는 결과 화면의 내용 */
-const RESULT_BY_LANGUAGE: Readonly<
-  Record<Language, { readonly frequentTitle: string; readonly showsWpm: boolean }>
-> = {
-  // 목표별로 센 오타의 이름. 한국어는 자모, 영어는 글자를 센다.
+interface ResultView {
+  /** 목표별로 센 오타의 이름. 한국어는 자모, 영어와 코드 글은 글자를 센다. */
+  readonly frequentTitle: string
+  readonly showsWpm: boolean
+}
+
+const RESULT_BY_LANGUAGE: Readonly<Record<Exclude<Language, CodeLanguage>, ResultView>> = {
   ko: { frequentTitle: '자주 틀린 자모', showsWpm: false },
   en: { frequentTitle: '자주 틀린 글자', showsWpm: true },
+}
+
+const CODE_RESULT: ResultView = { frequentTitle: '자주 틀린 글자', showsWpm: false }
+
+function resultViewOf(language: Language): ResultView {
+  return isCodeLanguage(language) ? CODE_RESULT : RESULT_BY_LANGUAGE[language]
 }
 
 interface PracticeState {
@@ -366,7 +375,7 @@ export function Practice({
           <Result
             result={result}
             wpm={
-              RESULT_BY_LANGUAGE[result.language].showsWpm
+              resultViewOf(result.language).showsWpm
                 ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
                 : undefined
             }
@@ -495,7 +504,7 @@ function Result({
   wpm?: number
   frequent: readonly JamoCount[]
 }) {
-  const { frequentTitle } = RESULT_BY_LANGUAGE[result.language]
+  const { frequentTitle } = resultViewOf(result.language)
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}

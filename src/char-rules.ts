@@ -3,7 +3,7 @@
 
 import type { ComposingStatus, TypoPair } from './attempt'
 import { canLeadTo, countKeystrokes, toJamo } from './hangul'
-import type { Language } from './language'
+import { isCodeLanguage, type CodeLanguage, type Language } from './language'
 import { isHangul, isScriptMismatch } from './script'
 
 export interface CharRules {
@@ -40,18 +40,22 @@ const korean: CharRules = {
   countKeystrokes,
 }
 
-/** 영어: 글자는 확정되는 즉시 판정한다. 조합 중 글자와 도깨비불이 없고, 글자 하나가 1타다. */
+/** 영어와 코드 글: 글자는 확정되는 즉시 판정한다. 조합 중 글자와 도깨비불이 없고, 글자 하나가 1타다. */
 const english: CharRules = {
-  // 영어 글에는 조합할 글자가 없다. 조합 중 글자가 생겼다면 목표 글자로 이어질 수 없다.
+  // 영어 글과 코드 글에는 조합할 글자가 없다. 조합 중 글자가 생겼다면 목표 글자로 이어질 수 없다.
   composingStatus: (composing) => (composing === '' ? 'neutral' : 'incorrect'),
-  // 영어 글에서는 목표 글자가 숫자, 공백, 문장부호여도 한글이 들어오면 입력기가 한글 상태다.
+  // 영어 글과 코드 글에서는 목표 글자가 숫자, 공백, 문장부호여도 한글이 들어오면 입력기가 한글 상태다.
   isScriptMismatch: (_, typed) => isHangul(typed),
   typoPairsOf: (expected, typed) => [{ expectedJamo: expected, typedJamo: typed }],
   countKeystrokes: (text) => Array.from(text).length,
 }
 
-const RULES: Readonly<Record<Language, CharRules>> = { ko: korean, en: english }
+const RULES: Readonly<Record<Exclude<Language, CodeLanguage>, CharRules>> = {
+  ko: korean,
+  en: english,
+}
 
 export function charRulesOf(language: Language): CharRules {
-  return RULES[language]
+  // 코드 글의 글자 판정과 측정은 영어와 같다. Enter 자리의 줄바꿈도 글자 하나다.
+  return isCodeLanguage(language) ? english : RULES[language]
 }
