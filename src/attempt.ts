@@ -199,11 +199,12 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
 }
 
 /**
- * Caps Lock 안내는 영어 글과 코드 글에서 쓴다. 입력 자체는 Caps Lock과 상관없이 판정한다.
- * 상태를 모르는 입력(undefined)은 안내를 바꾸지 않는다.
+ * Caps Lock 안내는 언어별 글자 규칙이 쓴다고 한 언어(영어 글과 코드 글)에서만 낸다.
+ * 입력 자체는 Caps Lock과 상관없이 판정한다. 상태를 모르는 입력(undefined)은 안내를 바꾸지 않는다.
  */
 function withCapsLock(state: AttemptState, capsLock: boolean | undefined): AttemptState {
-  if (state.language === 'ko' || capsLock === undefined || capsLock === state.capsLock) return state
+  if (!charRulesOf(state.language).warnsCapsLock) return state
+  if (capsLock === undefined || capsLock === state.capsLock) return state
   return { ...state, capsLock }
 }
 

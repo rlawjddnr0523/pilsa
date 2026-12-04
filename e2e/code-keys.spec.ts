@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { builtinCTexts } from '../src/builtin-c-texts'
 import { startWithText } from './practice-text'
 
 /** E2E에서 칠 고정 C 원문. */
@@ -54,6 +55,58 @@ test('Esc 메뉴와 결과 화면에서는 Tab 다음 Enter로 처음부터 다�
 
   await expect(result(page)).toHaveCount(0)
   await expect(page.locator('.char[data-state="pending"]')).toHaveCount(code.length)
+})
+
+/** Enter를 누른 채 있는다. 이미 눌린 키를 다시 누르면 반복 keydown(repeat)이 간다. */
+async function holdEnter(page: Page, afterFirstPress: () => Promise<void>) {
+  await page.keyboard.down('Enter')
+  await afterFirstPress()
+  await page.keyboard.down('Enter')
+  await page.keyboard.up('Enter')
+}
+
+/** 새 판이 아무 입력도 받지 않은 상태인지 확인한다. */
+async function expectUntouched(page: Page) {
+  const chars = page.locator('.char')
+  await expect(chars.nth(0)).toHaveAttribute('data-cursor')
+  await expect(page.locator('.char:not([data-state="pending"])')).toHaveCount(0)
+}
+
+test('Esc 메뉴와 결과 화면에서 다시 시작한 Enter를 누른 채 있어도 새 판에 들어가지 않는다', async ({
+  page,
+}) => {
+  await startCode(page)
+
+  await page.keyboard.type('ab')
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Tab')
+  await holdEnter(page, () => expect(menu(page)).toHaveCount(0))
+  await expectUntouched(page)
+
+  await page.keyboard.type(code)
+  await expect(result(page)).toBeVisible()
+  await page.keyboard.press('Tab')
+  await holdEnter(page, () => expect(result(page)).toHaveCount(0))
+  await expectUntouched(page)
+})
+
+test('결과 화면에서 다음 글을 부른 Enter를 누른 채 있어도 다음 글에 들어가지 않는다', async ({
+  page,
+}) => {
+  // 다음 글은 무작위로 고른다. 난수를 고정해 첫 편이 나오게 한다.
+  await page.addInitScript(() => {
+    Math.random = () => 0
+  })
+  await startCode(page)
+
+  await page.keyboard.type(code)
+  await expect(result(page)).toBeVisible()
+  await holdEnter(page, () => expect(result(page)).toHaveCount(0))
+
+  await expect(page.locator('.line').first()).toHaveText(
+    `${builtinCTexts[0]!.source.split('\n')[0]}↵`,
+  )
+  await expectUntouched(page)
 })
 
 test('Esc 메뉴의 버튼이 동작한다', async ({ page }) => {

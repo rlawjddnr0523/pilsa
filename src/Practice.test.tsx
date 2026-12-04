@@ -827,6 +827,49 @@ describe('코드 글', () => {
     expect(nexts).toHaveLength(0)
   })
 
+  /** Tab 다음 Enter를 누른 채 있다. 첫 keydown 뒤로 반복 keydown이 온다. */
+  function holdTabEnter(input: HTMLInputElement) {
+    fireEvent.keyDown(input, { key: 'Tab' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+  }
+
+  test('결과 화면에서 Tab 다음 Enter를 누른 채 있어도, 다시 시작한 판에 반복 Enter가 들어가지 않는다', () => {
+    const { input, type } = setupCode('ab')
+    type('ab')
+
+    holdTabEnter(input)
+
+    expect(resultRegion()).toBeNull()
+    expect(countByState('pending')).toBe(2)
+    expect(cursorIndex()).toBe(0)
+  })
+
+  test('Esc 메뉴에서 Tab 다음 Enter를 누른 채 있어도, 다시 시작한 판에 반복 Enter가 들어가지 않는다', () => {
+    const { input, type } = setupCode('ab')
+    type('a')
+    fireEvent.keyDown(input, { key: 'Escape' })
+
+    holdTabEnter(input)
+
+    expect(menu()).toBeNull()
+    expect(countByState('pending')).toBe(2)
+    expect(cursorIndex()).toBe(0)
+  })
+
+  test('치는 중에 Enter를 누른 채 있어도 한 번만 들어가고, 남은 자동 입력 기호를 지나 판을 끝내지 않는다', () => {
+    // f0 (1 ↵2 )3
+    const { input, type } = setupCode('f(\n)')
+    type('f(')
+
+    type('\n')
+    fireEvent.keyDown(input, { key: 'Enter', repeat: true })
+
+    expect(charAt(2).getAttribute('data-state')).toBe('correct')
+    expect(cursorIndex()).toBe(3)
+    expect(resultRegion()).toBeNull()
+  })
+
   test('무입력으로 멈춘 뒤 Enter를 치면 이어 하고, 그 Enter는 판 입력이다', () => {
     const { type, advance } = setupCode()
     type('a {')
