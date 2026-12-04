@@ -2,9 +2,17 @@ import { useMemo, useState } from 'react'
 import { typoPairsIn, type AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
+import { builtinCTexts } from './builtin-c-texts'
 import { builtinEnglishTexts } from './builtin-english-texts'
+import { builtinJavaTexts } from './builtin-java-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
-import { DEFAULT_LANGUAGE, isCodeLanguage, type Language } from './language'
+import {
+  DEFAULT_CODE_LANGUAGE,
+  DEFAULT_LANGUAGE,
+  isCodeLanguage,
+  type CodeLanguage,
+  type Language,
+} from './language'
 import { LanguageSelect } from './LanguageSelect'
 import { pickRandomTextIn, textsIn } from './pick-text'
 import { codeSource, joinLines } from './reflow'
@@ -12,8 +20,18 @@ import { Practice } from './Practice'
 import { TextList } from './TextList'
 import type { TestEntry } from './test-entry'
 
-/** 두 언어의 내장 글 전부. 목록과 무작위 선택은 여기서 고른 언어의 글만 쓴다. */
-const allTexts: readonly BuiltinText[] = [...builtinTexts, ...builtinEnglishTexts]
+/** 코드 언어별 내장 글. 코드 언어를 더하면 여기에 그 언어의 글이 있어야 한다. */
+const builtinCodeTexts: Readonly<Record<CodeLanguage, readonly BuiltinText[]>> = {
+  c: builtinCTexts,
+  java: builtinJavaTexts,
+}
+
+/** 모든 언어의 내장 글. 목록과 무작위 선택은 여기서 고른 언어의 글만 쓴다. */
+const allTexts: readonly BuiltinText[] = [
+  ...builtinTexts,
+  ...builtinEnglishTexts,
+  ...Object.values(builtinCodeTexts).flat(),
+]
 
 interface Session {
   /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면(테스트 전용 시작 통로) textId는 null이다. */
@@ -23,6 +41,8 @@ interface Session {
     readonly textId: string | null
     readonly language: Language
   }
+  /** 이번 세션에 마지막으로 고른 코드 언어. 고른 적이 없으면 C다. */
+  readonly lastCodeLanguage: CodeLanguage
   /** 이번 세션에 입력을 시작한 내장 글의 id */
   readonly playedIds: ReadonlySet<string>
   /** 이번 세션에 끝나거나 그만둔 판의 결과. 메모리에만 둔다(ADR-0002). */
@@ -33,6 +53,7 @@ interface Session {
 
 const emptySession: Session = {
   current: { key: '', source: '', textId: null, language: DEFAULT_LANGUAGE },
+  lastCodeLanguage: DEFAULT_CODE_LANGUAGE,
   playedIds: new Set(),
   results: [],
   serial: 0,
@@ -53,6 +74,7 @@ function startText(
       textId: text.id,
       language: text.language,
     },
+    lastCodeLanguage: isCodeLanguage(text.language) ? text.language : previous.lastCodeLanguage,
     serial,
   }
 }
@@ -113,9 +135,14 @@ export function App({
       </button>
       {listOpen && (
         <>
-          <LanguageSelect value={session.current.language} onChange={changeLanguage} />
+          <LanguageSelect
+            value={session.current.language}
+            lastCodeLanguage={session.lastCodeLanguage}
+            onChange={changeLanguage}
+          />
           <TextList
             texts={textsIn(allTexts, session.current.language)}
+            language={session.current.language}
             onSelect={begin}
             onRandom={beginRandom}
           />
