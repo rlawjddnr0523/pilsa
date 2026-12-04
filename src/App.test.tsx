@@ -352,3 +352,12 @@ test('자주 틀린 자모는 이번 세션에 친 판들의 오타 쌍 전체�
 
   expect(frequentJamo()).toEqual([`${medial} 2번`])
 })
+
+test('언어 선택에는 코드 언어가 아직 나오지 않는다', () => {
+  render(<App random={() => 0} />)
+
+  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+
+  const choices = within(screen.getByRole('radiogroup', { name: '언어' })).getAllByRole('radio')
+  expect(choices.map((choice) => (choice as HTMLInputElement).value)).toEqual(['ko', 'en'])
+})

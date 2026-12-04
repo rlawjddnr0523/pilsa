@@ -2,7 +2,7 @@
 // 판(attempt)은 원문 하나를 처음부터 끝까지 치는 한 번의 시도다.
 
 import { charRulesOf } from './char-rules'
-import { DEFAULT_LANGUAGE, type Language } from './language'
+import { DEFAULT_LANGUAGE, isCodeLanguage, type Language } from './language'
 
 /**
  * 입력 어댑터가 브라우저 이벤트를 바꿔 만든, 브라우저와 상관없는 입력.
@@ -15,7 +15,10 @@ export type AttemptInput = (
   | { readonly type: 'confirm'; readonly text: string }
   /** 조합 중이 아닐 때 직전에 확정된 글자 하나를 지운다. */
   | { readonly type: 'delete' }
-  /** 조합 중이 아닐 때 원문의 직전 공백 이후를 지운다. 커서 바로 앞이 공백이면 그 공백과 앞 단어를 지운다. */
+  /**
+   * 조합 중이 아닐 때 원문의 직전 공백 이후를 지운다. 커서 바로 앞이 공백이면 그 공백과 앞 단어를 지운다.
+   * 코드 글에서는 이름 하나 또는 이어진 기호 묶음 하나를 지운다.
+   */
   | { readonly type: 'deleteWord' }
 ) & { readonly capsLock?: boolean }
 
@@ -30,6 +33,8 @@ export interface AttemptChar {
   readonly status: CharStatus
   /** 이 자리에 실제로 확정된 글자. 아직 안 쳤으면 없다. */
   readonly typed?: string
+  /** 코드 글의 자동 들여쓰기 자리(줄 앞 공백, 빈 줄). 치지 않고 넘어가며 상태는 'pending'으로 남는다. */
+  readonly autoIndent?: true
 }
 
 /**
@@ -46,7 +51,7 @@ export interface AttemptState {
   readonly language: Language
   /** 원문 글자마다 하나씩 */
   readonly chars: readonly AttemptChar[]
-  /** 다음에 확정될 글자의 위치. 지금까지 친 글자 수와 같다. */
+  /** 다음에 확정될 글자의 위치. 한국어와 영어는 지금까지 친 글자 수와 같고, 코드 글은 자동 들여쓰기만큼 앞선다. */
   readonly cursor: number
   /** OS 입력기가 아직 확정하지 않은 글자. 커서 자리에 그려진다. 없으면 빈 문자열이다. */
   readonly composingText: string
@@ -62,7 +67,7 @@ export interface AttemptState {
   readonly finishedAt: number | null
   /** 마지막 입력이 한/영 불일치였는지. 참이면 "한/영 전환을 확인하세요" 안내를 띄운다. */
   readonly scriptMismatch: boolean
-  /** 영어 글에서 마지막으로 Caps Lock 상태를 알린 입력 때 Caps Lock이 켜져 있었는지. 참이면 "Caps Lock이 켜져 있습니다" 안내를 띄운다. */
+  /** 영어 글과 코드 글에서 마지막으로 Caps Lock 상태를 알린 입력 때 Caps Lock이 켜져 있었는지. 참이면 "Caps Lock이 켜져 있습니다" 안내를 띄운다. */
   readonly capsLock: boolean
 }
 
@@ -113,11 +118,47 @@ function pendingChar(expected: string): AttemptChar {
   return { expected, status: 'pending' }
 }
 
+/** 친 것을 지운 원문 글자. 자동 들여쓰기 표시는 원문의 것이라 남는다. */
+function withoutInput({ expected, autoIndent }: AttemptChar): AttemptChar {
+  return autoIndent ? { ...pendingChar(expected), autoIndent } : pendingChar(expected)
+}
+
+/**
+ * 원문 글자마다 자동 들여쓰기 자리인지. 줄 앞 공백과 탭이 그렇고,
+ * 빈 줄(공백만 있는 줄)은 줄바꿈까지 통째로 그렇다.
+ */
+function autoIndentPositions(source: string): boolean[] {
+  return source.split('\n').flatMap((line, i, lines) => {
+    const chars = Array.from(line)
+    const indent = chars.findIndex((char) => char !== ' ' && char !== '\t')
+    const blank = indent === -1
+    const positions = chars.map((_, k) => blank || k < indent)
+    if (i < lines.length - 1) positions.push(blank)
+    return positions
+  })
+}
+
+/** 원문 글자들. 코드 글은 줄 구조가 있어 자동 들여쓰기 자리를 표시해 둔다. */
+function sourceChars(source: string, language: Language): AttemptChar[] {
+  const chars = Array.from(source, pendingChar)
+  if (!isCodeLanguage(language)) return chars
+  const autoIndent = autoIndentPositions(source)
+  return chars.map((char, i) => (autoIndent[i] ? { ...char, autoIndent: true } : char))
+}
+
+/** from 자리부터 처음 오는 칠 자리. 남은 칠 자리가 없으면 원문의 끝이다. */
+function nextTypable(chars: readonly AttemptChar[], from: number): number {
+  let i = from
+  while (chars[i]?.autoIndent) i++
+  return i
+}
+
 export function startAttempt(source: string, language: Language = DEFAULT_LANGUAGE): AttemptState {
+  const chars = sourceChars(source, language)
   return {
     language,
-    chars: Array.from(source, pendingChar),
-    cursor: 0,
+    chars,
+    cursor: nextTypable(chars, 0),
     ...NOT_COMPOSING,
     fixedTypoCount: 0,
     typoPairs: [],
@@ -134,18 +175,21 @@ export function applyInput(state: AttemptState, event: AttemptInput, at: number)
 }
 
 /**
- * Caps Lock 안내는 영어 글에서만 쓴다. 입력 자체는 Caps Lock과 상관없이 판정한다.
+ * Caps Lock 안내는 영어 글과 코드 글에서 쓴다. 입력 자체는 Caps Lock과 상관없이 판정한다.
  * 상태를 모르는 입력(undefined)은 안내를 바꾸지 않는다.
  */
 function withCapsLock(state: AttemptState, capsLock: boolean | undefined): AttemptState {
-  if (state.language !== 'en' || capsLock === undefined || capsLock === state.capsLock) return state
+  if (state.language === 'ko' || capsLock === undefined || capsLock === state.capsLock) return state
   return { ...state, capsLock }
 }
 
 function judge(state: AttemptState, event: AttemptInput, at: number): AttemptState {
-  if (event.type === 'delete') return clearMismatch(deleteBack(state, state.cursor - 1))
+  if (event.type === 'delete') {
+    return clearMismatch(deleteBack(state, previousTyped(state.chars, state.cursor)))
+  }
   if (event.type === 'deleteWord') {
-    return clearMismatch(deleteBack(state, wordStart(state.chars, state.cursor)))
+    const startOf = isCodeLanguage(state.language) ? tokenStart : wordStart
+    return clearMismatch(deleteBack(state, startOf(state.chars, state.cursor)))
   }
   const scriptMismatch = hasScriptMismatch(state, event.text)
   // 판의 첫 입력이 불일치면 입력을 무시하고 안내만 띄운다. 판은 시작하지 않는다.
@@ -168,7 +212,7 @@ function judge(state: AttemptState, event: AttemptInput, at: number): AttemptSta
     const correct = typed === char.expected
     if (!correct) typoPairs.push(...rules.typoPairsOf(char.expected, typed))
     chars[cursor] = { ...char, status: correct ? 'correct' : 'incorrect', typed }
-    cursor++
+    cursor = nextTypable(chars, cursor + 1)
   }
   return {
     ...state,
@@ -204,7 +248,35 @@ function wordStart(chars: readonly AttemptChar[], end: number): number {
   return i
 }
 
-/** 커서 앞에서 from 자리까지 확정된 글자를 지우고 커서를 from으로 되돌린다. */
+type TokenKind = 'space' | 'name' | 'symbol'
+
+/** 코드 원문 글자의 종류. 이름은 영문, 숫자, _로 이루어지고, 공백(줄바꿈 포함)이 아닌 나머지는 기호다. */
+function tokenKind({ expected }: AttemptChar): TokenKind {
+  if (/\s/.test(expected)) return 'space'
+  return /\w/.test(expected) ? 'name' : 'symbol'
+}
+
+/**
+ * 코드 원문에서 end 앞의 이름 하나 또는 이어진 기호 묶음 하나의 첫 위치. 그 앞의 공백, 줄바꿈,
+ * 자동 들여쓰기는 건너뛴다. 친 글이 아니라 원문으로 경계를 찾는다.
+ */
+function tokenStart(chars: readonly AttemptChar[], end: number): number {
+  let i = end
+  while (i > 0 && tokenKind(chars[i - 1]!) === 'space') i--
+  if (i === 0) return 0
+  const kind = tokenKind(chars[i - 1]!)
+  while (i > 0 && tokenKind(chars[i - 1]!) === kind) i--
+  return i
+}
+
+/** end 앞에서 마지막으로 친 자리. 자동 들여쓰기 자리는 건너뛴다. 없으면 -1이다. */
+function previousTyped(chars: readonly AttemptChar[], end: number): number {
+  let i = end - 1
+  while (i >= 0 && chars[i]!.autoIndent) i--
+  return i
+}
+
+/** 커서 앞에서 from 자리까지 확정된 글자를 지우고 커서를 from 자리(자동 들여쓰기면 그 뒤 칠 자리)로 되돌린다. */
 function deleteBack(state: AttemptState, from: number): AttemptState {
   const start = Math.max(from, 0)
   if (start >= state.cursor) return state
@@ -212,9 +284,9 @@ function deleteBack(state: AttemptState, from: number): AttemptState {
   let fixedTypoCount = state.fixedTypoCount
   for (let i = start; i < state.cursor; i++) {
     if (chars[i]!.status === 'incorrect') fixedTypoCount++
-    chars[i] = pendingChar(chars[i]!.expected)
+    chars[i] = withoutInput(chars[i]!)
   }
-  return { ...state, chars, cursor: start, fixedTypoCount }
+  return { ...state, chars, cursor: nextTypable(chars, start), fixedTypoCount }
 }
 
 function correctChars(state: AttemptState): AttemptChar[] {
@@ -229,6 +301,8 @@ export function correctCharCount(state: AttemptState): number {
 /** 판의 결과. 판이 끝나기 전에 부르면 지금까지의 누적 값이다. */
 export function resultOf(state: AttemptState, context: ResultContext): AttemptResult {
   const correct = correctChars(state)
+  // 친 글자는 판정이 난 자리다. 자동 들여쓰기 자리는 지나가도 판정이 나지 않는다.
+  const typed = state.chars.filter((char) => char.status !== 'pending').length
   const minutes = context.typingMs / 60_000
   const keystrokes = charRulesOf(state.language).countKeystrokes(
     correct.map((char) => char.expected).join(''),
@@ -240,7 +314,7 @@ export function resultOf(state: AttemptState, context: ResultContext): AttemptRe
     endedAt: context.endedAt,
     typingMs: context.typingMs,
     keystrokesPerMinute: minutes > 0 ? keystrokes / minutes : 0,
-    accuracy: state.cursor > 0 ? correct.length / state.cursor : 0,
+    accuracy: typed > 0 ? correct.length / typed : 0,
     fixedTypoCount: state.fixedTypoCount,
     typoPairs: state.typoPairs,
     completed: state.finishedAt !== null,

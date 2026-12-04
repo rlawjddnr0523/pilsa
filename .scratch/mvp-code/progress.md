@@ -24,13 +24,13 @@
 
 | # | 이슈 | 담당 | 선행 이슈 | 상태 | 메모 |
 |---|------|------|-----------|------|------|
-| 01 | [판 엔진이 코드 글 받기](issues/01-engine-supports-code.md) | 에이전트 | 없음 | 작업 가능 | |
-| 02 | [코드 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-code-text.md) | 에이전트 | 01 | 선행 대기 | |
+| 01 | [판 엔진이 코드 글 받기](issues/01-engine-supports-code.md) | 에이전트 | 없음 | 병합됨 | |
+| 02 | [코드 글 하나를 끝까지 치기 (트레이서)](issues/02-tracer-type-one-code-text.md) | 에이전트 | 01 | 작업 가능 | |
 | 03 | [자동 닫힘](issues/03-auto-close.md) | 에이전트 | 02 | 선행 대기 | |
 | 04 | [편집기 화면](issues/04-editor-screen.md) | 에이전트 | 02 | 선행 대기 | |
 | 05 | [문법 색](issues/05-syntax-colors.md) | 에이전트 | 02 | 선행 대기 | |
-| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 선행 대기 | |
-| 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 선행 대기 | |
+| 06 | [내장 C 글 10편 짓기](issues/06-curate-builtin-c-texts.md) | 에이전트 | 01 | 작업 가능 | |
+| 07 | [내장 Java 글 10편 짓기](issues/07-curate-builtin-java-texts.md) | 에이전트 | 01 | 작업 가능 | |
 | 08 | [코드 선택, 글 목록, 무작위](issues/08-code-select-list-random.md) | 에이전트 | 02, 06, 07 | 선행 대기 | |
 | 09 | [코드 글의 키와 안내](issues/09-code-keys-and-notices.md) | 에이전트 | 02 | 선행 대기 | |
 | 10 | [코드 결과 화면](issues/10-code-result-screen.md) | 에이전트 | 02 | 선행 대기 | |
@@ -59,6 +59,10 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-04 · #02, #06, #07 · 선행 대기 → 작업 가능 · 선행 이슈 01이 병합됨
+- 2026-12-04 · #01 · 테스트 중 → 병합됨 · `mvp-code`에 병합 (푸시 전)
+- 2026-12-04 · #01 · 작업 중 → 테스트 중 · 구현 끝, `npm run check` 통과(단위 테스트 416개), E2E 미실행(샌드박스에서 Chromium이 뜨지 않음), `mvp-code` 병합 전
+- 2026-12-04 · #01 · 작업 가능 → 작업 중 · TDD로 구현 시작
 - 2026-12-04 · #01 · 새 이슈 · 작업 가능 · 선행 이슈 없음
 - 2026-12-04 · #02~#10 · 새 이슈 · 선행 대기 · 선행 이슈가 끝나기를 기다린다
 - 2026-12-04 · 기획 · spec 확정, 이슈 10개 작성, 통합 브랜치는 `mvp-code`
