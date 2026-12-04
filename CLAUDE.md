@@ -39,4 +39,4 @@ single-context: 루트의 `GLOSSARY.md` + `docs/adr/`. See `docs/agents/domain.m
 
 ### Implement spec
 
-`implement-spec`을 실행하거나 구현 서브에이전트를 맡기기 전에 `docs/agents/implement-spec.md`를 읽는다.
+`.scratch/`의 이슈를 구현하기 전이나 구현을 맡기기 전(`implement-spec` 포함)에 `docs/agents/implement-spec.md`를 읽는다.
