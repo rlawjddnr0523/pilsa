@@ -23,13 +23,33 @@ main {
   margin: 0;
 }
 
-/* 코드 글은 원문의 줄을 모두 보여 준다. 빈 줄도 한 줄 높이를 차지한다. */
+/* 코드 글은 편집기 모양이다. 원문의 줄 모양을 그대로 두고, 좁은 창에서는 긴 줄을 보기에만 접는다. */
 .source[data-code] {
+  font-size: 18px;
+  line-height: 1.8;
+  min-height: 0;
   tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
+/* 줄 번호 자리를 왼쪽에 비운다. 빈 줄도 한 줄 높이를 차지한다. */
 .source[data-code] .line {
-  min-height: 2.4em;
+  position: relative;
+  min-height: 1.8em;
+  padding-left: 5ch;
+}
+
+/* 줄 번호는 원문의 줄마다 첫 화면 줄에 한 번만 붙는다. */
+.source[data-code] .line::before {
+  content: attr(data-line-number);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3ch;
+  text-align: right;
+  color: var(--pending);
+  user-select: none;
 }
 
 .probe {
@@ -67,7 +87,7 @@ main {
   color: var(--pending);
 }
 
-/* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(2.4배)이 이 자리를 담는다. */
+/* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(한국어와 영어 2.4배, 코드 1.8배)이 이 자리를 담는다. */
 .typed {
   position: absolute;
   bottom: 85%;
@@ -78,6 +98,11 @@ main {
   color: var(--incorrect);
   white-space: pre;
   pointer-events: none;
+}
+
+/* 줄 간격이 좁은 코드 글은 조금 내려, 실제로 친 글자가 제 줄 높이를 벗어나 윗줄에 겹치지 않게 한다. */
+.source[data-code] .typed {
+  bottom: 80%;
 }
 
 /* 조합 중 글자. 아직 목표 글자로 이어질 수 있으면 중립, 이미 어긋났으면 빨간 밑줄이다. */

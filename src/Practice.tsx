@@ -15,7 +15,13 @@ import {
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
 import { DEFAULT_LANGUAGE, isCodeLanguage, type CodeLanguage, type Language } from './language'
-import { breakLines, sourceLines, visibleLines } from './line-break'
+import {
+  breakLines,
+  CODE_VISIBLE_LINE_COUNT,
+  sourceLines,
+  VISIBLE_LINE_COUNT,
+  visibleLines,
+} from './line-break'
 import {
   checkIdle,
   initialTimer,
@@ -173,7 +179,8 @@ interface PracticeProps {
 
 /**
  * 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다.
- * 한국어와 영어 글은 화면 폭에 맞춘 3줄을, 코드 글은 원문의 줄 모양 그대로를 보여 준다.
+ * 한국어와 영어 글은 화면 폭에 맞춘 3줄을 보여 준다. 코드 글은 편집기처럼 원문의 줄 모양 그대로
+ * 줄 번호를 붙여 15줄을 보여 준다. 좁은 창에서 긴 코드 줄은 보기에만 접힌다.
  */
 export function Practice({
   source,
@@ -221,9 +228,11 @@ export function Practice({
     0,
     lines.findIndex(([, end]) => attempt.cursor < end),
   )
-  const shown = code
-    ? lines.map((_, i) => i)
-    : visibleLines(attempt.cursor >= source.length ? lines.length - 1 : cursorLine, lines.length)
+  const shown = visibleLines(
+    attempt.cursor >= source.length ? lines.length - 1 : cursorLine,
+    lines.length,
+    code ? CODE_VISIBLE_LINE_COUNT : VISIBLE_LINE_COUNT,
+  )
 
   useEffect(() => {
     const input = inputRef.current!
@@ -316,7 +325,8 @@ export function Practice({
         {shown.map((lineIndex) => {
           const [start, end] = lines[lineIndex]!
           return (
-            <p key={lineIndex} className="line">
+            // 줄 번호는 글자가 아니라 속성으로 두고 CSS가 그린다. 접힌 줄에는 번호가 더 붙지 않는다.
+            <p key={lineIndex} className="line" data-line-number={code ? lineIndex + 1 : undefined}>
               {attempt.chars.slice(start, end).map((char, k) => {
                 const i = start + k
                 // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.

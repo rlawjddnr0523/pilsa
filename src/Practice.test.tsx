@@ -858,6 +858,43 @@ describe('코드 글', () => {
     expect(within(resultRegion()!).getByText('부분 결과')).toBeDefined()
   })
 
+  /** 'l1;'부터 'l<count>;'까지의 원문 */
+  const numbered = (count: number) =>
+    Array.from({ length: count }, (_, i) => `l${i + 1};`).join('\n')
+  const shownLines = () => Array.from(document.querySelectorAll('.line'))
+  const shownNumbers = () => shownLines().map((el) => Number(el.getAttribute('data-line-number')))
+  const range = (first: number, last: number) =>
+    Array.from({ length: last - first + 1 }, (_, i) => first + i)
+
+  test('긴 코드 글은 15줄을 보이고, 커서가 8번째 줄을 지나면 한 줄씩 올라간다', () => {
+    const { type } = setupCode(numbered(20))
+
+    expect(shownNumbers()).toEqual(range(1, 15))
+
+    for (let line = 1; line <= 7; line++) type(`l${line};\n`) // 커서가 8번째 줄에 닿는다
+    expect(shownNumbers()).toEqual(range(1, 15))
+
+    type('l8;\n')
+    expect(shownNumbers()).toEqual(range(2, 16))
+    expect(shownLines()[0]!.textContent).toBe('l2;↵')
+  })
+
+  test('긴 코드 글을 끝까지 치면 마지막 15줄이 보인다', () => {
+    const { type } = setupCode(numbered(20))
+
+    type(numbered(20))
+
+    expect(resultRegion()).not.toBeNull()
+    expect(shownNumbers()).toEqual(range(6, 20))
+  })
+
+  test('15줄보다 짧은 코드 글은 모든 줄이 보이고, 빈 줄에도 줄 번호가 있다', () => {
+    setupCode('a {\n\n    b;\n}')
+
+    expect(shownNumbers()).toEqual([1, 2, 3, 4])
+    expect(shownLines()[1]!.textContent).toBe('')
+  })
+
   test('Tab 다음 Enter는 한국어 글처럼 처음부터 다시 한다', () => {
     const { input, type, ended } = setupCode('ab')
     type('a')
@@ -878,4 +915,10 @@ test('한국어 글에서 Enter는 판 입력이 아니다', () => {
 
   expect(countByState('incorrect')).toBe(0)
   expect(countByState('correct')).toBe(1)
+})
+
+test('한국어 글에는 줄 번호가 없다', () => {
+  setup()
+
+  expect(document.querySelector('[data-line-number]')).toBeNull()
 })

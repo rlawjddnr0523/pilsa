@@ -20,3 +20,9 @@ Status: 에이전트-준비
 - `@lezer/cpp`, `@lezer/java`는 `package.json`에 들어 있다. `@lezer/highlight`는 아직 직접 의존성이 아니다(다른 패키지를 따라 설치만 돼 있다).
 - `src/auto-close.ts`의 `SYNTAX` 표가 코드 언어마다 분석기를 고른다. C는 C++ 문법(`@lezer/cpp`)으로 분석한다. 문법 색도 같은 분석기를 쓰면 언어 표가 두 곳으로 갈리지 않는다.
 - 화면의 글자 상태에 `'skipped'`(건너뛴 자동 입력 기호)가 더해졌다. 자동 입력 기호는 `.char[data-auto-closer]`(점선 테두리)다. 문법 색을 입힐 때 이 둘은 지금처럼 흐린 색이어야 직접 친 글자와 구별된다.
+
+### 2026-12-04 · #04에서 넘기는 것
+
+- 코드 글 화면은 15줄만 그린다(`visibleLines(…, CODE_VISIBLE_LINE_COUNT)`). 스크롤한 뒤에는 화면의 `.char` 순서가 원문 위치와 다르다. 문법 색은 원문 위치(`Practice.tsx`의 `i`)로 찾는다.
+- 줄 번호는 `.line[data-line-number]`의 `::before`가 `--pending` 색으로 그린다. `.char`가 아니라서 글자 색을 입혀도 영향이 없다.
+- 코드 글의 실제로 친 글자는 `.source[data-code] .typed { bottom: 80% }`로 제 줄 높이 안에 둔다. 글자 크기(18px)나 줄 간격(1.8배)을 바꾸면 함께 확인한다.
