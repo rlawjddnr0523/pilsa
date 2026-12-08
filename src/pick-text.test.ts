@@ -63,3 +63,12 @@ test('한 언어의 글을 모두 쳤으면 다른 언어에 안 친 글이 있�
   expect(pickRandomTextIn(mixed, 'en', played, () => 0).id).toBe('x')
   expect(pickRandomTextIn(mixed, 'en', played, () => 0.999).id).toBe('y')
 })
+
+const code = [text('c1', 'c'), text('j1', 'java'), text('c2', 'c'), text('j2', 'java')]
+
+test('C와 Java는 친 글 제외도, 모두 쳤는지도 따로 본다', () => {
+  expect(pickRandomTextIn(code, 'c', new Set(['c1']), () => 0).id).toBe('c2')
+  expect(pickRandomTextIn(code, 'java', new Set(['c1']), () => 0).id).toBe('j1')
+  // Java를 모두 쳤으면 C에 안 친 글이 있어도 Java 전체에서 다시 고른다.
+  expect(pickRandomTextIn(code, 'java', new Set(['j1', 'j2']), () => 0).id).toBe('j1')
+})

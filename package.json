@@ -16,9 +16,13 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "NODE_USE_SYSTEM_CA=0 vitest run",
+    "test:compile": "COMPILE_TEXTS=1 NODE_USE_SYSTEM_CA=0 vitest run compile",
     "test:e2e": "NODE_USE_SYSTEM_CA=0 playwright test"
   },
   "dependencies": {
+    "@lezer/cpp": "^1.1.6",
+    "@lezer/highlight": "^1.2.5",
+    "@lezer/java": "^1.2.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

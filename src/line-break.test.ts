@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { breakLines, visibleLines } from './line-break'
+import { breakLines, CODE_VISIBLE_LINE_COUNT, sourceLines, visibleLines } from './line-break'
 
 const cell = (_char: string) => 1 // 모든 글자 너비 1
 
@@ -57,4 +57,47 @@ test('줄이 3줄보다 적으면 있는 줄만 보인다', () => {
 test('글 끝에서는 더 올리지 않고 마지막 3줄을 보여 준다', () => {
   expect(visibleLines(9, 10)).toEqual([7, 8, 9])
   expect(visibleLines(2, 3)).toEqual([0, 1, 2])
+})
+
+const keptTexts = (source: string) =>
+  sourceLines(source).map(([start, end]) => Array.from(source).slice(start, end).join(''))
+
+test('원문의 줄바꿈에서만 줄을 나누고, 줄바꿈은 그 줄의 끝에 남는다', () => {
+  expect(keptTexts('a b {\n\n    c;\n}')).toEqual(['a b {\n', '\n', '    c;\n', '}'])
+})
+
+test('줄바꿈이 없는 원문은 한 줄이다', () => {
+  expect(keptTexts('int x;')).toEqual(['int x;'])
+})
+
+test('빈 원문에는 줄이 없다', () => {
+  expect(sourceLines('')).toEqual([])
+})
+
+/** 코드 글에서 보이는 줄 번호들의 [처음, 끝] */
+const codeWindow = (cursorLine: number, lineCount: number) => {
+  const shown = visibleLines(cursorLine, lineCount, CODE_VISIBLE_LINE_COUNT)
+  return [shown[0], shown.at(-1)]
+}
+
+test('코드 글은 15줄을 보이고, 커서가 8번째 줄까지는 처음부터 보여 준다', () => {
+  expect(visibleLines(0, 40, CODE_VISIBLE_LINE_COUNT)).toHaveLength(15)
+  expect(codeWindow(0, 40)).toEqual([0, 14])
+  expect(codeWindow(7, 40)).toEqual([0, 14])
+})
+
+test('코드 글은 커서가 8번째 줄에 닿은 뒤로 한 줄씩 올라가, 커서 줄이 8번째에 머문다', () => {
+  expect(codeWindow(8, 40)).toEqual([1, 15])
+  expect(codeWindow(9, 40)).toEqual([2, 16])
+  expect(codeWindow(20, 40)).toEqual([13, 27])
+})
+
+test('코드 글 끝에서는 더 올리지 않고 마지막 15줄을 보여 준다', () => {
+  expect(codeWindow(32, 40)).toEqual([25, 39])
+  expect(codeWindow(39, 40)).toEqual([25, 39])
+})
+
+test('15줄보다 짧은 코드 글은 커서가 어디 있어도 모든 줄이 보인다', () => {
+  expect(visibleLines(0, 5, CODE_VISIBLE_LINE_COUNT)).toEqual([0, 1, 2, 3, 4])
+  expect(codeWindow(13, 14)).toEqual([0, 13])
 })

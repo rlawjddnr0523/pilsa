@@ -14,8 +14,15 @@ import {
 } from './attempt'
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
-import { DEFAULT_LANGUAGE, type Language } from './language'
-import { breakLines, visibleLines } from './line-break'
+import { DEFAULT_LANGUAGE, isCodeLanguage, type CodeLanguage, type Language } from './language'
+import {
+  breakLines,
+  CODE_VISIBLE_LINE_COUNT,
+  sourceLines,
+  VISIBLE_LINE_COUNT,
+  visibleLines,
+} from './line-break'
+import { syntaxColors } from './syntax-colors'
 import {
   checkIdle,
   initialTimer,
@@ -35,12 +42,29 @@ const TICK_MS = 200
 const FREQUENT_JAMO_LIMIT = 5
 
 /** 언어에 따라 달라지는 결과 화면의 내용 */
-const RESULT_BY_LANGUAGE: Readonly<
-  Record<Language, { readonly frequentTitle: string; readonly showsWpm: boolean }>
-> = {
-  // 목표별로 센 오타의 이름. 한국어는 자모, 영어는 글자를 센다.
+interface ResultView {
+  /** 목표별로 센 오타의 이름. 한국어는 자모, 영어와 코드 글은 글자를 센다. */
+  readonly frequentTitle: string
+  readonly showsWpm: boolean
+}
+
+const RESULT_BY_LANGUAGE: Readonly<Record<Exclude<Language, CodeLanguage>, ResultView>> = {
   ko: { frequentTitle: '자주 틀린 자모', showsWpm: false },
   en: { frequentTitle: '자주 틀린 글자', showsWpm: true },
+}
+
+/** 코드 글의 Enter 자리와 Enter 오타를 눈에 보이게 쓰는 기호 */
+const ENTER_MARK = '↵'
+
+/** 원문 글자나 친 글자를 화면에 그릴 모양. 줄바꿈은 보이지 않으므로 기호로 쓴다. */
+function glyphOf(char: string): string {
+  return char === '\n' ? ENTER_MARK : char
+}
+
+const CODE_RESULT: ResultView = { frequentTitle: '자주 틀린 글자', showsWpm: false }
+
+function resultViewOf(language: Language): ResultView {
+  return isCodeLanguage(language) ? CODE_RESULT : RESULT_BY_LANGUAGE[language]
 }
 
 interface PracticeState {
@@ -154,7 +178,11 @@ interface PracticeProps {
   readonly clock?: Clock
 }
 
-/** 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다. */
+/**
+ * 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다.
+ * 한국어와 영어 글은 화면 폭에 맞춘 3줄을 보여 준다. 코드 글은 편집기처럼 원문의 줄 모양 그대로
+ * 줄 번호를 붙여 15줄을 보여 주고 문법 색을 입힌다. 좁은 창에서 긴 코드 줄은 보기에만 접힌다.
+ */
 export function Practice({
   source,
   textId = null,
@@ -174,11 +202,14 @@ export function Practice({
     if (started) onStart?.()
   }, [started, onStart])
   const paused = timer.pause !== null && !finished
+  const menuOpen = paused && timer.pause?.reason === 'menu'
   // 키 처리기는 한 번만 붙이므로, 바뀌는 값은 ref로 읽는다.
   const finishedRef = useRef(finished)
+  const menuOpenRef = useRef(menuOpen)
   const onNextRef = useRef(onNext)
   useEffect(() => {
     finishedRef.current = finished
+    menuOpenRef.current = menuOpen
     onNextRef.current = onNext
   })
 
@@ -186,15 +217,22 @@ export function Practice({
   const probeRef = useRef<HTMLSpanElement>(null)
   const widths = useCellWidths(sourceRef, probeRef)
 
+  const code = isCodeLanguage(language)
   // 글자를 재지 못했으면(폭 0) 나누지 않고 한 줄로 둔다.
   const lines = useMemo(() => {
+    if (code) return sourceLines(source)
     const measured = widths.container > 0 && widths.wide > 0
     return breakLines(
       source,
       measured ? widths.container : Infinity,
       (char) => (isWide(char) ? widths.wide : widths.narrow),
     )
-  }, [source, widths])
+  }, [code, source, widths])
+  // 코드 글의 글자 위치마다의 문법 색. 다른 글에는 문법 색이 없다.
+  const syntax = useMemo(
+    () => (isCodeLanguage(language) ? syntaxColors(source, language) : undefined),
+    [source, language],
+  )
   const cursorLine = Math.max(
     0,
     lines.findIndex(([, end]) => attempt.cursor < end),
@@ -202,13 +240,26 @@ export function Practice({
   const shown = visibleLines(
     attempt.cursor >= source.length ? lines.length - 1 : cursorLine,
     lines.length,
+    code ? CODE_VISIBLE_LINE_COUNT : VISIBLE_LINE_COUNT,
   )
 
   useEffect(() => {
     const input = inputRef.current!
     input.focus()
-    const detach = attachInputAdapter(input, (event) =>
-      dispatch({ type: 'input', input: event, at: clock.now() }),
+    // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
+    let tabPressed = false
+    // 지금 Tab 다음 Enter로 다시 시작할 수 있는지. 코드 글은 Enter가 판 입력이라, 치는 중에는 안 되고
+    // Esc 메뉴가 열려 있을 때와 결과 화면에서만 된다.
+    const canRestartByKeys = () => !code || finishedRef.current || menuOpenRef.current
+    const detach = attachInputAdapter(
+      input,
+      (event) => dispatch({ type: 'input', input: event, at: clock.now() }),
+      // 코드 글의 Enter는 판 입력이다. 결과 화면의 Enter와 다시 시작의 Enter는 아니다.
+      {
+        takesEnter: code
+          ? () => !finishedRef.current && !(tabPressed && canRestartByKeys())
+          : undefined,
+      },
     )
     const stopTicking = clock.every(TICK_MS, () => dispatch({ type: 'tick', at: clock.now() }))
 
@@ -216,12 +267,12 @@ export function Practice({
       input.focus()
       dispatch({ type: 'resume', at: clock.now() })
     }
-    // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
-    let tabPressed = false
     // 다른 입력란이나 대화상자 안에서 누른 키는 건드리지 않는다.
     // 그 밖에는 단추에 포커스가 있어도 판의 키로 받는다.
     const onKeyDown = (event: KeyboardEvent) => {
       if (takesKeys(event.target, input)) return
+      // 입력 어댑터가 먼저 받아 판 입력으로 바꾼 Enter인지. 그 Enter로 판이 끝나도 다음 글로 넘어가지 않는다.
+      const typedEnter = event.key === 'Enter' && event.defaultPrevented
       // 단추를 누른 뒤 포커스가 단추에 남아 있어도 Enter나 Space가 그 단추를 다시 누르지 않게 막는다.
       if (isActivationKey(event) && isClickable(event.target)) event.preventDefault()
       const afterTab = tabPressed
@@ -229,14 +280,15 @@ export function Practice({
       // Cmd, Ctrl, Alt와 함께 누른 키는 단축키로 받지 않고 브라우저에 넘긴다.
       const shortcut = hasModifier(event) ? '' : event.key
       // 조합 중 글자를 확정하는 Enter는 입력기의 키다. 단축키로 받지 않는다.
-      const enter = shortcut === 'Enter' && !isImeKey(event)
+      const enter = shortcut === 'Enter' && !isImeKey(event) && !typedEnter
       if (shortcut === 'Tab') {
         // 포커스가 다른 곳으로 옮겨 가지 않게 막는다.
         event.preventDefault()
         tabPressed = true
-      } else if (enter && afterTab) {
+      } else if (enter && afterTab && canRestartByKeys()) {
         dispatch({ type: 'restart', at: clock.now() })
-      } else if (enter && finishedRef.current) {
+      } else if (enter && finishedRef.current && !event.repeat) {
+        // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
         onNextRef.current?.()
       } else if (shortcut === 'Escape') {
         dispatch({ type: 'escape', at: clock.now() })
@@ -264,7 +316,7 @@ export function Practice({
       document.removeEventListener('visibilitychange', onVisibilityChange)
       input.removeEventListener('blur', onBlur)
     }
-  }, [clock])
+  }, [clock, code])
 
   function onMenu(action: 'resume' | 'restart' | 'quit') {
     dispatch({ type: action, at: clock.now() })
@@ -285,11 +337,12 @@ export function Practice({
   return (
     <div className="practice" data-paused={paused ? '' : undefined}>
       <LiveMetrics result={result} />
-      <div ref={sourceRef} className="source">
+      <div ref={sourceRef} className="source" data-code={code ? '' : undefined}>
         {shown.map((lineIndex) => {
           const [start, end] = lines[lineIndex]!
           return (
-            <p key={lineIndex} className="line">
+            // 줄 번호는 글자가 아니라 속성으로 두고 CSS가 그린다. 접힌 줄에는 번호가 더 붙지 않는다.
+            <p key={lineIndex} className="line" data-line-number={code ? lineIndex + 1 : undefined}>
               {attempt.chars.slice(start, end).map((char, k) => {
                 const i = start + k
                 // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.
@@ -299,12 +352,21 @@ export function Practice({
                     key={i}
                     className="char"
                     data-state={char.status}
+                    data-syntax={syntax?.[i]}
                     data-cursor={i === attempt.cursor ? '' : undefined}
+                    data-auto-closer={char.autoCloser ? '' : undefined}
                     data-composing={composingHere ? attempt.composingStatus : undefined}
                   >
-                    {composingHere ? attempt.composingText : char.expected}
+                    {/* 빈 줄의 줄바꿈은 치지 않으므로 아무것도 그리지 않는다. */}
+                    {composingHere
+                      ? attempt.composingText
+                      : char.autoIndent && char.expected === '\n'
+                        ? null
+                        : glyphOf(char.expected)}
                     {/* 틀린 글자 위에 실제로 친 글자를 작게 그린다. */}
-                    {char.status === 'incorrect' && <span className="typed">{char.typed}</span>}
+                    {char.status === 'incorrect' && (
+                      <span className="typed">{glyphOf(char.typed!)}</span>
+                    )}
                   </span>
                 )
               })}
@@ -346,7 +408,7 @@ export function Practice({
           <div className="pause-guide" role="status">
             클릭하거나 아무 키나 눌러 계속
           </div>
-          {timer.pause?.reason === 'menu' && (
+          {menuOpen && (
             <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
               <button type="button" onClick={() => onMenu('resume')}>
                 이어 하기
@@ -366,7 +428,7 @@ export function Practice({
           <Result
             result={result}
             wpm={
-              RESULT_BY_LANGUAGE[result.language].showsWpm
+              resultViewOf(result.language).showsWpm
                 ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
                 : undefined
             }
@@ -469,9 +531,10 @@ function LiveMetrics({ result }: { result: AttemptResult }) {
   )
 }
 
-/** 자주 틀린 자모를 화면에 쓴다. 공백은 보이지 않으므로 이름으로 쓴다. */
+/** 자주 틀린 자모(글자)를 화면에 쓴다. 공백과 코드 글의 Enter(줄바꿈)는 보이지 않으므로 이름으로 쓴다. */
 function jamoLabel(jamo: string): string {
-  return jamo === ' ' ? '공백' : jamo
+  if (jamo === ' ') return '공백'
+  return jamo === '\n' ? 'Enter' : jamo
 }
 
 /** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */
@@ -495,7 +558,7 @@ function Result({
   wpm?: number
   frequent: readonly JamoCount[]
 }) {
-  const { frequentTitle } = RESULT_BY_LANGUAGE[result.language]
+  const { frequentTitle } = resultViewOf(result.language)
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
