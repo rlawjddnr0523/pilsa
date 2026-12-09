@@ -310,8 +310,10 @@ export function Practice({
   // 진행률은 원문 전체 글자 가운데 커서 앞 글자의 비율이다. 고친 글자는 보지 않고 커서 위치만 본다.
   const progress =
     attempt.chars.length === 0 ? 0 : Math.floor((attempt.cursor / attempt.chars.length) * 100)
+  // 커서가 있는 줄(다 치면 마지막 줄). 한국어와 영어 글은 이 줄만 크게 그린다.
+  const currentLine = attempt.cursor >= source.length ? lines.length - 1 : cursorLine
   const shown = visibleLines(
-    attempt.cursor >= source.length ? lines.length - 1 : cursorLine,
+    currentLine,
     lines.length,
     code ? CODE_VISIBLE_LINE_COUNT : VISIBLE_LINE_COUNT,
   )
@@ -520,7 +522,12 @@ export function Practice({
               const [start, end] = lines[lineIndex]!
               return (
                 // 줄 번호는 글자가 아니라 속성으로 두고 CSS가 그린다. 접힌 줄에는 번호가 더 붙지 않는다.
-                <p key={lineIndex} className="line" data-line-number={code ? lineIndex + 1 : undefined}>
+                <p
+                  key={lineIndex}
+                  className="line"
+                  data-line-number={code ? lineIndex + 1 : undefined}
+                  data-current={!code && lineIndex === currentLine ? '' : undefined}
+                >
                   {attempt.chars.slice(start, end).map((char, k) => {
                     const i = start + k
                     // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.

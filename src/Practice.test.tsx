@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { flushSync } from 'react-dom'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AttemptResult } from './attempt'
 import type { Clock } from './clock'
 import { Practice } from './Practice'
@@ -1181,5 +1181,60 @@ describe('진행 막대', () => {
     fireEvent.click(screen.getByRole('button', { name: /그만두기/ }))
 
     expect(bar().getAttribute('aria-valuenow')).toBe('33')
+  })
+})
+
+describe('치는 줄만 크게', () => {
+  // jsdom은 글자 너비를 재지 못하므로, 글자 하나를 10px 폭으로 보이게 하고 원문 폭을 80px로 둔다.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(80)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 10,
+    } as DOMRect)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const WORDS = 'aaaa bbbb cccc dddd eeee ffff'
+  const lineEls = () => Array.from(document.querySelectorAll('.line'))
+  const currentLines = () =>
+    lineEls().flatMap((el, i) => (el.hasAttribute('data-current') ? [i] : []))
+
+  function setupWords(language: 'en' | 'ko' | 'c' = 'en', source = WORDS) {
+    const { clock } = manualClock()
+    render(<Practice source={source} language={language} clock={clock} />)
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+    return (text: string) =>
+      fireEvent.input(input, { target: { value: text }, data: text, inputType: 'insertText' })
+  }
+
+  test('커서가 있는 줄에만 현재 줄 표시가 붙는다', () => {
+    setupWords()
+
+    expect(lineEls().length).toBeGreaterThan(1)
+    expect(currentLines()).toEqual([0])
+  })
+
+  test('커서가 다음 줄로 넘어가면 현재 줄 표시가 따라가고 줄 나눔은 그대로다', () => {
+    const type = setupWords()
+    const before = lineEls().map((el) => el.textContent)
+
+    type('aaaa ')
+
+    expect(currentLines()).toEqual([1])
+    expect(lineEls().map((el) => el.textContent)).toEqual(before)
+  })
+
+  test('다 치면 마지막 줄이 현재 줄이다', () => {
+    const type = setupWords()
+
+    type(WORDS)
+
+    expect(currentLines()).toEqual([lineEls().length - 1])
+  })
+
+  test('코드 글에는 현재 줄 표시가 없다', () => {
+    setupWords('c', 'int a;\nint b;')
+
+    expect(currentLines()).toEqual([])
   })
 })
