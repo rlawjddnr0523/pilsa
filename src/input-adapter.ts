@@ -4,10 +4,12 @@
 // 글자를 합치는 방법은 두 가지다.
 // - 컴퓨터 키보드의 OS 입력기는 조합 이벤트(compositionstart/update/end)로 조합 중 글자를 알린다.
 // - iOS 한국어 화면 키보드는 조합 이벤트 없이 입력란의 글을 바꿔 가며 합친다. 커서 앞 글자를 지우고
-//   (deleteContentBackward) 합친 글을 넣는다(insertText). 받침이 넘어가면 두 글자를 한 번에 넣는다(한 → 하나).
-//   키보드는 입력란의 커서 앞 글자에 합치므로, 아직 바뀔 수 있는 마지막 한글 글자는 입력란에 남겨 두고
-//   조합 중 글자로 알린다. 글자는 늘 자모 하나를 넣는 것으로 시작하므로, 빈 입력란에 자모가 들어오면
-//   남겨 두기 시작한다. WebKit 버그 274700 참고.
+//   (deleteContentBackward) 합친 글을 넣는다(insertText). 받침이 넘어가면 두 글자를 넣는다(한 → 하나).
+//   지우기 키는 키보드가 기억하는 마지막 키를 되돌려 앞 글자까지 바꿀 수 있다(자으 → 장).
+//   그래서 키보드가 고치고 있는 낱말을 입력란에 그대로 두고, 입력란이 바뀐 만큼 판에 옮긴다.
+//   마지막 한글 글자는 조합 중 글자, 그 앞은 확정된 글자이고, 사라진 확정 글자는 지운다.
+//   글자는 늘 자모 하나를 넣는 것으로 시작하므로, 빈 입력란에 자모가 들어오면 이 방법으로 읽기 시작한다.
+//   WebKit 버그 274700 참고.
 
 import type { AttemptInput } from './attempt'
 import { isJamo } from './hangul'
@@ -46,53 +48,75 @@ export function attachInputAdapter(
 
   let composing = false
   let composingText = ''
-  // 조합 이벤트 없이 합치는 키보드(iOS 한국어)가 아직 바꿀 수 있는, 입력란에 남겨 둔 마지막 한글 글자.
-  // 판 쪽에는 조합 중 글자로 알렸다. 컴퓨터 키보드에서는 늘 비어 있다.
+  // 조합 이벤트 없이 합치는 키보드(iOS 한국어)가 고치고 있는, 입력란에 남겨 둔 낱말은 committed + held다.
+  // committed는 판 쪽에 확정으로 알린 글자들, held는 조합 중 글자로 알린 마지막 한글 글자다.
+  // 컴퓨터 키보드에서는 둘 다 늘 비어 있다.
+  let committed = ''
   let held = ''
-  // 키보드가 남겨 둔 글자를 지워 입력란이 비었는지. 같은 키로 합친 글을 바로 넣을 수 있으므로(ㅎ → 하)
-  // 다음 keydown까지는 빈 입력란에 들어온 음절도 남겨 둔다.
-  let heldTakenBack = false
+  // 키보드가 입력란을 다 지웠는지. 같은 키로 바꾼 글을 바로 넣을 수 있으므로(ㅎ → 하, 자으 → 장)
+  // 다음 keydown까지는 빈 입력란에 들어온 음절도 이 방법으로 읽는다.
+  let wordTakenBack = false
   // 마지막 키를 Cmd, Ctrl, Alt와 함께 눌렀는지. 그 키에서 시작된 글자는 판 입력으로 받지 않는다.
   let modifiedKey = false
   // 지금 조합이 수정자 키에서 시작됐는지(Option+e 다음 e의 'é'처럼). 그런 조합은 끝까지 버린다.
   let ignoringComposition = false
 
-  /** 입력란에 남겨 둔 글자를 확정하고 입력란을 비운다. 키보드가 그 글자에 더 합치지 않게 된다. */
-  function confirmHeld() {
-    if (held === '') return
-    emit({ type: 'confirm', text: held })
+  /** 남겨 둔 낱말을 내려놓는다. 조합 중 글자는 확정하고 입력란을 비운다. 키보드는 새 낱말을 시작한다. */
+  function releaseWord() {
+    if (held !== '') emit({ type: 'confirm', text: held })
+    if (committed !== '' || held !== '') input.value = ''
+    committed = ''
     held = ''
-    input.value = ''
   }
 
   /**
-   * 조합 밖의 편집으로 바뀐 입력란의 글을 판 입력으로 바꾼다. 입력란에는 남겨 둔 글자만 있었으므로
-   * 지금 있는 글은 모두 새로 친 글이다. 마지막 글자가 키보드가 아직 바꿀 수 있는 한글이면 남겨 두고,
-   * 그 앞은 확정한다. 남겨 둔 글자가 없을 때 들어온 한글 음절('가')은 조합 없이 확정된 글자다.
+   * 조합 밖의 편집으로 바뀐 입력란의 글을 판 입력으로 바꾼다. 입력란에는 남겨 둔 낱말만 있었다.
+   * 남은 확정 글자 뒤가 바뀐 부분이다. 사라진 확정 글자는 지우고, 바뀐 부분의 마지막 글자가 키보드가
+   * 아직 바꿀 수 있는 한글이면 조합 중 글자로, 그 앞은 확정한다. 낱말이 끝나면(공백, 문장부호, 영어)
+   * 모두 확정하고 입력란을 비운다. 남긴 낱말이 없을 때 들어온 한글 음절('가')은 조합 없이 확정된 글자다.
    */
   function readEdit() {
-    const chars = Array.from(input.value)
-    const last = chars.at(-1)
-    const keeps =
-      last !== undefined && isHangul(last) && (held !== '' || heldTakenBack || isJamo(last))
-    const tail = keeps ? chars.pop()! : ''
-    const done = chars.join('')
+    const before = Array.from(committed + held)
+    const now = Array.from(input.value)
+    let same = 0
+    while (same < before.length && same < now.length && before[same] === now[same]) same++
+    const kept = Math.min(same, Array.from(committed).length)
+    const removed = Array.from(committed).length - kept
+    const changed = now.slice(kept)
+    const last = changed.at(-1)
+    const inWord = before.length > 0 || wordTakenBack || (last !== undefined && isJamo(last))
+    const ends = last !== undefined && !(isHangul(last) && inWord)
+    const tail = last === undefined || ends ? '' : changed.pop()!
+    const done = changed.join('')
+
+    // 판은 조합 중이 아닐 때 확정된 글자를 지운다.
+    if (removed > 0 && held !== '') emit({ type: 'compose', text: '' })
+    for (let i = 0; i < removed; i++) emit({ type: 'delete' })
     if (done !== '') emit({ type: 'confirm', text: done })
-    // 확정하면 판 쪽의 조합 중 글자가 없어지므로 남긴 글자를 다시 알린다.
-    if (done !== '' ? tail !== '' : tail !== held) emit({ type: 'compose', text: tail })
-    heldTakenBack = held !== '' && input.value === ''
-    held = tail
-    if (input.value !== tail) input.value = tail
+    // 지우거나 확정하면 판 쪽의 조합 중 글자가 없어지므로 남긴 글자를 다시 알린다.
+    const composingCleared = done !== '' || (removed > 0 && held !== '')
+    if (composingCleared ? tail !== '' : tail !== held) emit({ type: 'compose', text: tail })
+
+    wordTakenBack = before.length > 0 && now.length === 0
+    if (ends) {
+      committed = ''
+      held = ''
+      input.value = ''
+    } else {
+      committed = now.slice(0, now.length - (tail === '' ? 0 : 1)).join('')
+      held = tail
+    }
   }
 
   function onKeyDown(event: KeyboardEvent) {
-    heldTakenBack = false
+    wordTakenBack = false
     modifiedKey = event.metaKey || event.ctrlKey || event.altKey
     capsLock = event.getModifierState('CapsLock')
     // 조합 중 Backspace는 OS 입력기가 조합 중 글자를 지운다. Safari는 조합 중 keydown을 keyCode 229로 알린다.
     const imeHandles = composing || event.isComposing || event.keyCode === 229
-    // 입력란에 남겨 둔 글자는 화면 키보드가 지운다(한 → 하). 다 지운 뒤에는 확정된 글자를 앱이 지운다.
-    if (event.key === 'Backspace' && !event.metaKey && !imeHandles && held === '') {
+    // 입력란에 남겨 둔 낱말은 화면 키보드가 지운다(한 → 하). 다 지운 뒤에는 확정된 글자를 앱이 지운다.
+    const keyboardHandles = input.value !== ''
+    if (event.key === 'Backspace' && !event.metaKey && !imeHandles && !keyboardHandles) {
       // 입력란에는 확정된 글자가 없으므로 확정된 글자는 앱이 지운다.
       // 단어 지우기는 macOS의 Option+Backspace와 Windows의 Ctrl+Backspace다.
       event.preventDefault()
@@ -107,18 +131,17 @@ export function attachInputAdapter(
       takesEnter?.()
     ) {
       event.preventDefault()
-      confirmHeld()
+      releaseWord()
       emit({ type: 'confirm', text: '\n' })
     }
     // 그 밖의 키는 막지 않고 브라우저에 넘긴다.
   }
 
   function onCompositionStart() {
-    // 남겨 둔 글자 뒤에서 조합이 시작되면 그 글자는 더 바뀌지 않는다.
-    if (held !== '') {
-      emit({ type: 'confirm', text: held })
-      held = ''
-    }
+    // 남겨 둔 낱말 뒤에서 조합이 시작되면 그 낱말은 더 바뀌지 않는다. 입력란은 조합이 끝날 때 비운다.
+    if (held !== '') emit({ type: 'confirm', text: held })
+    committed = ''
+    held = ''
     composing = true
     composingText = ''
     ignoringComposition = modifiedKey
@@ -150,8 +173,8 @@ export function attachInputAdapter(
       return
     }
     // 그 밖에 조합 밖에서 바뀐 글은 이미 알린 글자이거나(Safari는 compositionend 뒤에 확정 글자를
-    // 다시 넣는다) 판과 상관없는 편집이다. 입력란에는 조합 중 글자나 남겨 둔 글자만 둔다.
-    input.value = held
+    // 다시 넣는다) 판과 상관없는 편집이다. 입력란에는 조합 중 글자나 남겨 둔 낱말만 둔다.
+    input.value = committed + held
   }
 
   // 연습용 입력란에서는 붙여넣기를 막는다. 끌어다 놓기와 macOS의 Ctrl+Y(insertFromYank)처럼
@@ -177,7 +200,7 @@ export function attachInputAdapter(
     ['compositionend', onCompositionEnd],
     ['input', onInput],
     // 초점이 빠지면 브라우저가 조합 중 글자를 확정하듯 남겨 둔 글자도 확정한다.
-    ['blur', confirmHeld],
+    ['blur', releaseWord],
   ] as const
   for (const [type, listener] of listeners) input.addEventListener(type, listener as EventListener)
   return () => {
