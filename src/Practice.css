@@ -240,6 +240,17 @@
   outline-offset: -1px;
 }
 
+/* 메뉴 조작 안내. 결과 아래 키 안내와 같은 색과 크기다. */
+.pause-menu-guide {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.pause-menu-guide kbd + kbd {
+  margin-left: 0.2em;
+}
+
 /* 입력 안내(한/영 불일치, Caps Lock). 글 틀 아래에 띄워 원문 자리가 흔들리지 않게 한다. 둘이 함께 뜨면 나란히 놓는다. */
 .input-notices {
   position: absolute;

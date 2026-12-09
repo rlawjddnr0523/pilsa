@@ -73,3 +73,22 @@ test('Esc 메뉴의 선택지와 순서는 그대로다', () => {
     '그만두기',
   ])
 })
+
+test('Esc 메뉴가 열리면 단추 줄 아래에 키캡 조작 안내가 있고, 닫히면 없다', () => {
+  const { input, type } = setup(() => {})
+  type('죽')
+  expect(document.querySelector('.pause-menu-guide')).toBeNull()
+
+  fireEvent.keyDown(input, { key: 'Escape' })
+
+  const hint = document.querySelector<HTMLElement>('.pause-menu-guide')!
+  expect(hint.textContent).toBe('↑↓ 고르기 · Enter 실행')
+  expect(keycaps(hint)).toEqual(['↑', '↓', 'Enter'])
+  expect(within(hint).getByText('↑').getAttribute('aria-label')).toBe('위')
+  expect(within(hint).getByText('↓').getAttribute('aria-label')).toBe('아래')
+  const menu = screen.getByRole('group', { name: '일시정지 메뉴' })
+  expect(menu.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+
+  fireEvent.keyDown(input, { key: 'x' }) // 아무 키나 눌러 이어 하기
+  expect(document.querySelector('.pause-menu-guide')).toBeNull()
+})

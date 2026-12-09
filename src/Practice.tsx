@@ -524,22 +524,28 @@ export function Practice({
             클릭하거나 아무 키나 눌러 계속
           </div>
           {menuOpen && (
-            <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
-              {menuItems.map(({ action, label }, index) => (
-                <button
-                  key={action}
-                  type="button"
-                  // 골라진 항목. 초점은 입력란에 있으므로 이 표시가 초점 테두리를 대신한다.
-                  aria-current={index === selected ? 'true' : undefined}
-                  onClick={() => {
-                    setSelected(index)
-                    onMenu(action)
-                  }}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <>
+              <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
+                {menuItems.map(({ action, label }, index) => (
+                  <button
+                    key={action}
+                    type="button"
+                    // 골라진 항목. 초점은 입력란에 있으므로 이 표시가 초점 테두리를 대신한다.
+                    aria-current={index === selected ? 'true' : undefined}
+                    onClick={() => {
+                      setSelected(index)
+                      onMenu(action)
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              <p className="pause-menu-guide">
+                <kbd aria-label="위">↑</kbd>
+                <kbd aria-label="아래">↓</kbd> 고르기 · <kbd>Enter</kbd> 실행
+              </p>
+            </>
           )}
         </div>
       )}
