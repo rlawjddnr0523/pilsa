@@ -161,6 +161,18 @@ test('테마 스위치는 키보드로 누를 수 있고, 누른 뒤에도 눌�
   await expect(page.locator('.char').first()).toHaveAttribute('data-state', 'correct')
 })
 
+test('마우스로 스위치를 누른 뒤 Space나 Enter부터 쳐도 테마가 또 바뀌지 않고 판으로 돌아간다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await startWithText(page, 'a b', 'en')
+  await page.getByRole('button', { name: '밝은 테마로 바꾸기' }).click()
+  await expect(page.getByRole('button', { name: '어두운 테마로 바꾸기' })).toBeVisible()
+
+  await page.keyboard.press('Space')
+
+  await expect(page.getByRole('button', { name: '어두운 테마로 바꾸기' })).toBeVisible()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+})
+
 test('움직임 줄이기를 켜면 테마를 바꿀 때 색이 전환 없이 곧바로 바뀐다', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
   await startWithPracticeText(page)

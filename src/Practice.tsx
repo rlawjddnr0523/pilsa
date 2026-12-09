@@ -348,8 +348,22 @@ export function Practice({
     }
     // 다른 입력란이나 대화상자 안에서 누른 키는 건드리지 않는다.
     // 그 밖에는 단추에 포커스가 있어도 판의 키로 받는다.
+    // 마지막으로 포인터(마우스, 터치)를 눌러 초점을 받은 키 활성화 단추. 키보드로 초점을 옮긴 단추와 가르는 데 쓴다.
+    let pointerPressed: Element | null = null
+    const onPointerDown = (event: PointerEvent) => {
+      pointerPressed = keyActivatable(event.target)
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (coveredRef.current || takesKeys(event.target, input)) return
+      // 키로 누를 수 있는 단추(테마 스위치)에 키보드 초점이 있으면 Enter와 Space는 그 단추의 것이다.
+      // 막지 않고 초점도 옮기지 않는다(Space는 keyup에 눌리므로 초점이 남아 있어야 한다). 다음 글자 키부터 판으로 돌아간다.
+      // 마우스로 누른 뒤 남은 초점이면 아래의 다른 단추와 똑같이 막고 판으로 돌려보낸다.
+      const pressedByPointer = pointerPressed !== null && pointerPressed === keyActivatable(event.target)
+      pointerPressed = null
+      if (isActivationKey(event) && keyActivatable(event.target) && !pressedByPointer) {
+        tabPressed = false
+        return
+      }
       // 입력 어댑터가 먼저 받아 판 입력으로 바꾼 Enter인지. 그 Enter로 판이 끝나도 다음 글로 넘어가지 않는다.
       const typedEnter = event.key === 'Enter' && event.defaultPrevented
       // 단추를 누른 뒤 포커스가 단추에 남아 있어도 Enter나 Space가 그 단추를 다시 누르지 않게 막는다.
@@ -404,6 +418,7 @@ export function Practice({
       if (document.hidden) onBlur()
     }
 
+    document.addEventListener('pointerdown', onPointerDown)
     document.addEventListener('keydown', onKeyDown)
     document.addEventListener('click', onClick)
     document.addEventListener('visibilitychange', onVisibilityChange)
@@ -411,6 +426,7 @@ export function Practice({
     return () => {
       detach()
       stopTicking()
+      document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
       document.removeEventListener('click', onClick)
       document.removeEventListener('visibilitychange', onVisibilityChange)
@@ -574,6 +590,11 @@ function isImeKey(event: KeyboardEvent): boolean {
 /** 단추나 링크처럼 Enter나 Space로 눌리는 곳이면 참이다. */
 function isClickable(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest('button, a') !== null
+}
+
+/** 키로 누를 수 있게 표시한 단추(data-key-activatable)면 그 단추를, 아니면 null을 돌려준다. */
+function keyActivatable(target: EventTarget | null): Element | null {
+  return target instanceof Element ? target.closest('[data-key-activatable]') : null
 }
 
 /** 단추를 누르는 키(Enter, Space)인지 */
