@@ -4,3 +4,9 @@ main {
   margin: 0 auto;
   padding: 3rem 1.5rem 6rem;
 }
+
+@media (max-width: 640px) {
+  main {
+    padding: 1.5rem 0.75rem 4rem;
+  }
+}

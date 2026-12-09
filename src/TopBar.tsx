@@ -30,6 +30,7 @@ export function TopBar({
           ref={listButtonRef}
           type="button"
           className="top-bar-button"
+          aria-label="글 목록"
           aria-haspopup="dialog"
           aria-expanded={listOpen}
           onClick={onToggleList}
@@ -49,7 +50,7 @@ export function TopBar({
   )
 }
 
-/** 글 목록 버튼의 줄 세 개 아이콘. 버튼 글자가 이름이므로 보조 기술에는 숨긴다. */
+/** 글 목록 버튼의 줄 세 개 아이콘. 이름은 버튼의 aria-label이 맡으므로 보조 기술에는 숨긴다. */
 function ListIcon() {
   return (
     <svg

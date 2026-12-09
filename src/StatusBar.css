@@ -31,3 +31,16 @@
 .status-bar-key {
   margin-left: auto;
 }
+
+/* 좁은 화면: 항목 사이를 좁히고, 넘치면 Esc 안내가 다음 줄로 내려간다. */
+@media (max-width: 640px) {
+  .status-bar {
+    flex-wrap: wrap;
+    gap: 0.25rem 1rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .status-bar dl {
+    gap: 0.75rem;
+  }
+}
