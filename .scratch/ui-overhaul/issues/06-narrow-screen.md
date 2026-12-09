@@ -20,3 +20,4 @@ Status: 에이전트-준비
 - #01 구현 에이전트 (2026-12-09): 위쪽 막대는 `src/TopBar.css`의 3칸 그리드다. 좁은 화면에서 숨길 이름은 `.top-bar-name`, 글 목록 버튼 글자는 `.top-bar-button-text`다. 글자를 숨기면 버튼에 `aria-label="글 목록"`이 필요하다(지금 이름은 글자에서 온다). 바깥 여백은 `src/app.css`의 `main`, 판 여백은 `src/Practice.css`의 `.sheet-body`에 있다.
 - #02 구현 에이전트 (2026-12-09): 서랍 판 폭은 `src/TextDrawer.css`의 `.text-drawer`에서 `min(26rem, 92vw)`이다. 360px 가로 스크롤 E2E에서 서랍은 위쪽 막대의 글 목록 버튼을 눌러 열고 `getByRole('dialog', { name: '글 목록' })`로 찾는다. 글 카드 미리보기는 한 줄 줄임표(`.text-card-preview`)라 폭을 밀지 않는다.
 - #02 구현 에이전트 (2026-12-09): 바로 위 Comment의 "서랍 판 폭"은 "서랍 칸 폭"으로 읽는다. "판"은 GLOSSARY에서 한 번 치기(attempt)만 뜻한다.
+- #04 구현 에이전트 (2026-12-09): 테마 스위치(`src/ThemeSwitch.tsx`, `.theme-switch`)는 위쪽 막대 오른쪽 칸 `.top-bar-end` 안의 44×44px 아이콘 단추다(글자 없음, `aria-label`이 이름이다). 360px에서 이름을 숨기고 글 목록 버튼을 아이콘만 남긴 뒤에도 왼쪽 묶음, 가운데 글 제목, 이 단추가 한 줄에 들어가는지 확인해야 한다. 가운데 칸 `.top-bar-current`는 `min-width: 0`이고 제목만 줄임표로 줄어든다.

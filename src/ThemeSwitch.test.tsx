@@ -1,0 +1,131 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { App } from './App'
+import { builtinTexts } from './builtin-texts'
+
+/** 테마를 기억하는 localStorage 키. 페이지가 그려지기 전에 테마를 정하는 index.html의 스크립트와 같다. */
+const STORAGE_KEY = 'pilsa-theme'
+
+/** 컴퓨터의 밝은/어두운 설정을 흉내 낸다. jsdom에는 matchMedia가 없다. */
+function setSystemTheme(theme: 'light' | 'dark') {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query === '(prefers-color-scheme: light)' ? theme === 'light' : false,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }))
+}
+
+beforeEach(() => {
+  localStorage.clear()
+  delete document.documentElement.dataset.theme
+})
+
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+const topBar = () => within(screen.getByRole('banner'))
+const switchTo = (theme: 'light' | 'dark') =>
+  topBar().queryByRole('button', { name: `${theme === 'light' ? '밝은' : '어두운'} 테마로 바꾸기` })
+const shownTheme = () => document.documentElement.dataset.theme
+
+test.each([
+  ['dark', 'light'],
+  ['light', 'dark'],
+] as const)('처음 열면 시스템 설정(%s)을 따르고, 스위치는 %s 테마로 바꾸자고 알려준다', (system, other) => {
+  setSystemTheme(system)
+
+  render(<App random={() => 0} />)
+
+  expect(switchTo(other)).not.toBeNull()
+  expect(switchTo(system)).toBeNull()
+})
+
+test('테마 스위치를 누르면 테마가 바뀌고 스위치 이름도 반대 테마로 바뀐다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+
+  fireEvent.click(switchTo('light')!)
+
+  expect(shownTheme()).toBe('light')
+  expect(switchTo('dark')).not.toBeNull()
+  expect(switchTo('light')).toBeNull()
+
+  fireEvent.click(switchTo('dark')!)
+
+  expect(shownTheme()).toBe('dark')
+  expect(switchTo('light')).not.toBeNull()
+})
+
+test('고른 테마는 다시 열어도 남고, 시스템 설정보다 우선한다', () => {
+  setSystemTheme('dark')
+  const first = render(<App random={() => 0} />)
+  fireEvent.click(switchTo('light')!)
+  first.unmount()
+  delete document.documentElement.dataset.theme
+
+  render(<App random={() => 0} />)
+
+  expect(shownTheme()).toBe('light')
+  expect(switchTo('dark')).not.toBeNull()
+})
+
+test('기억한 값이 엉뚱하면 무시하고 시스템 설정을 따른다', () => {
+  setSystemTheme('light')
+  localStorage.setItem(STORAGE_KEY, 'purple')
+
+  render(<App random={() => 0} />)
+
+  expect(switchTo('dark')).not.toBeNull()
+  expect(shownTheme()).toBeUndefined()
+})
+
+test('저장소를 쓸 수 없어도 스위치는 동작한다', () => {
+  setSystemTheme('dark')
+  vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+    throw new DOMException('denied', 'SecurityError')
+  })
+  vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new DOMException('denied', 'SecurityError')
+  })
+  render(<App random={() => 0} />)
+
+  fireEvent.click(switchTo('light')!)
+
+  expect(shownTheme()).toBe('light')
+  expect(switchTo('dark')).not.toBeNull()
+})
+
+test('스위치는 키보드로 누를 수 있는 단추이고 SVG 아이콘만 그린다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+
+  const button = switchTo('light')!
+
+  expect(button.tagName).toBe('BUTTON')
+  expect(button.querySelector('svg')).not.toBeNull()
+  expect(button.textContent).toBe('')
+})
+
+const pauseGuide = () => screen.queryByText('클릭하거나 아무 키나 눌러 계속')
+
+test('스위치를 누른 뒤 아무 키나 누르면 판 입력으로 돌아와 이어 치고, 판은 그대로다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+  const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+  const first = Array.from(builtinTexts[0]!.source)[0]!
+  fireEvent.input(input, { target: { value: first }, data: first, inputType: 'insertText' })
+  const button = switchTo('light')!
+  button.focus() // jsdom의 click은 포커스를 옮기지 않는다
+  fireEvent.click(button)
+  expect(pauseGuide()).not.toBeNull()
+
+  fireEvent.keyDown(button, { key: 'a' })
+
+  expect(document.activeElement).toBe(input)
+  expect(pauseGuide()).toBeNull()
+  expect(screen.getByRole('paragraph').textContent).toBe(builtinTexts[0]!.source)
+})

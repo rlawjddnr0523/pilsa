@@ -1,14 +1,23 @@
-import { startWithPracticeText } from './practice-text'
+import { startWithPracticeText, startWithText } from './practice-text'
+import { chooseTheme } from './theme-value'
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test'
 
 function setComposition(cdp: CDPSession, text: string) {
   return cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
 }
 
-async function open(page: Page, colorScheme: 'dark' | 'light') {
-  await page.emulateMedia({ colorScheme })
+type Scheme = 'dark' | 'light'
+
+/**
+ * 판을 시작하고 원문을 눌러 초점을 준다. via가 'system'이면 시스템 설정으로, 'switch'이면 시스템 설정은 반대로 두고
+ * 테마 스위치로 colorScheme 테마를 고른다.
+ */
+async function open(page: Page, colorScheme: Scheme, via: 'system' | 'switch' = 'system') {
+  const system: Scheme = via === 'system' ? colorScheme : colorScheme === 'dark' ? 'light' : 'dark'
+  await page.emulateMedia({ colorScheme: system })
   // 원문이 '죽는 날까지...'인 판을 시작한다.
   await startWithPracticeText(page)
+  await chooseTheme(page, colorScheme)
   await page.locator('.source').click()
   return page.context().newCDPSession(page)
 }
@@ -64,9 +73,15 @@ test('시스템 설정이 어두우면 어두운 테마, 밝으면 밝은 테마
   expect(luminance(light)).toBeGreaterThan(0.8)
 })
 
-for (const scheme of ['dark', 'light'] as const) {
-  test(`${scheme} 테마에서 맞음, 틀림, 아직 안 침, 조합 중(중립/틀림) 색이 구분된다`, async ({ page }) => {
-    const cdp = await open(page, scheme)
+for (const [scheme, via] of [
+  ['dark', 'system'],
+  ['light', 'system'],
+  ['dark', 'switch'],
+  ['light', 'switch'],
+] as const) {
+  const how = via === 'system' ? '시스템 설정' : '테마 스위치'
+  test(`${how}으로 정한 ${scheme} 테마에서 맞음, 틀림, 아직 안 침, 조합 중(중립/틀림) 색이 구분된다`, async ({ page }) => {
+    const cdp = await open(page, scheme, via)
     // 원문 '죽는 날까지 ...'에 '죽은'을 쳐서 맞음 하나, 틀림 하나를 만든다.
     for (const char of ['죽', '은']) {
       await setComposition(cdp, char)
@@ -99,3 +114,60 @@ for (const scheme of ['dark', 'light'] as const) {
     expect(composingIncorrect).toBe(incorrect)
   })
 }
+
+test('테마 스위치로 테마를 바꾸면 시스템 설정과 달라지고, 다시 열어도 고른 테마로 보인다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await startWithPracticeText(page)
+  expect(luminance(await bodyBackground(page))).toBeLessThan(0.2)
+
+  await page.getByRole('button', { name: '밝은 테마로 바꾸기' }).click()
+  expect(luminance(await bodyBackground(page))).toBeGreaterThan(0.8)
+
+  await page.reload()
+  expect(luminance(await bodyBackground(page))).toBeGreaterThan(0.8)
+  await expect(page.getByRole('button', { name: '어두운 테마로 바꾸기' })).toBeVisible()
+})
+
+test('기억한 테마는 페이지가 그려지기 전에 적용되어 처음에 다른 테마가 번쩍이지 않는다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await page.addInitScript(() => localStorage.setItem('pilsa-theme', 'light'))
+  // body가 문서에 생기는 순간(스크립트로 뜨는 React보다 앞이다)의 테마를 적어 둔다.
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      if (!document.body) return
+      ;(window as { themeAtBody?: string }).themeAtBody = document.documentElement.dataset.theme
+      observer.disconnect()
+    }).observe(document, { childList: true, subtree: true })
+  })
+
+  await startWithPracticeText(page)
+
+  expect(await page.evaluate(() => (window as { themeAtBody?: string }).themeAtBody)).toBe('light')
+})
+
+test('테마 스위치는 키보드로 누를 수 있고, 누른 뒤에도 눌러 이어 칠 수 있다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' })
+  await startWithText(page, 'abc', 'en')
+  const toggle = page.getByRole('button', { name: '밝은 테마로 바꾸기' })
+
+  await toggle.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('button', { name: '어두운 테마로 바꾸기' })).toBeVisible()
+  expect(luminance(await bodyBackground(page))).toBeGreaterThan(0.8)
+
+  // 스위치에 초점이 남아 있어도 키를 치면 판 입력으로 돌아와 친 글자가 판에 들어간다.
+  await page.keyboard.type('a')
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  await expect(page.locator('.char').first()).toHaveAttribute('data-state', 'correct')
+})
+
+test('움직임 줄이기를 켜면 테마를 바꿀 때 색이 전환 없이 곧바로 바뀐다', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' })
+  await startWithPracticeText(page)
+
+  await page.getByRole('button', { name: '밝은 테마로 바꾸기' }).click()
+
+  for (const selector of ['body', '.sheet', '.top-bar']) {
+    await expect(page.locator(selector)).toHaveCSS('transition-duration', '0s')
+  }
+})

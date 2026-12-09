@@ -1,10 +1,11 @@
 import type { RefObject } from 'react'
 import { languageNames, type Language } from './language'
+import { ThemeSwitch } from './ThemeSwitch'
 import './TopBar.css'
 
 /**
- * 화면 맨 위의 막대. 왼쪽에 사이트 이름과 글 목록 버튼, 가운데에 지금 글의 제목과 언어가 있다.
- * 오른쪽은 테마 스위치 자리로 비워 둔다.
+ * 화면 맨 위의 막대. 왼쪽에 사이트 이름과 글 목록 버튼, 가운데에 지금 글의 제목과 언어,
+ * 오른쪽에 테마 스위치가 있다.
  * 내장 글이 아니면(테스트 전용 시작 통로) title은 null이고 언어만 보인다.
  */
 export function TopBar({
@@ -41,8 +42,9 @@ export function TopBar({
         {title !== null && <span className="top-bar-title">{title}</span>}
         <span className="top-bar-language">{languageNames[language]}</span>
       </div>
-      {/* 테마 스위치 자리 */}
-      <div className="top-bar-end" />
+      <div className="top-bar-end">
+        <ThemeSwitch />
+      </div>
     </header>
   )
 }

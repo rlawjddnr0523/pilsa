@@ -1,6 +1,8 @@
 /*
  * 글꼴과 테마 값. 화면 코드는 색 값을 직접 쓰지 않고 여기의 변수만 쓴다.
  * 어두운 테마(남색 계열)가 기본이고, 시스템 설정이 밝은 테마일 때만 밝은 테마(흰색과 옅은 회색)로 바꾼다.
+ * 테마 스위치로 고른 테마는 <html data-theme="light|dark">로 적히고(src/theme.ts), 시스템 설정보다 우선한다.
+ * 테마가 바뀔 때 색은 전환 없이 곧바로 바뀐다. 그래서 움직임 줄이기 설정에서도 따로 끌 것이 없다.
  * 글자 색은 놓이는 배경(--background, --surface) 위에서 대비 4.5:1 이상이다.
  * 흐린 문법 색(안 친 코드 글자)만 일부러 흐리게 두어 3:1 이상이다.
  */
@@ -46,8 +48,30 @@
   --syntax-pending-strength: 60%; /* 흐린 문법 색에 남기는 원래 색의 비율 */
 }
 
+/* 밝은 테마. 같은 값을 두 곳에 둔다: 스위치로 고른 경우, 고르지 않고 시스템 설정이 밝은 경우. */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --background: #f4f6f9;
+  --surface: #ffffff;
+  --line: #d6dce4;
+  --text: #1f2328;
+  --muted: #57606a;
+  --pending: #6a737d;
+  --accent: #0a69da;
+  --incorrect: #cf222e;
+  --incorrect-background: rgb(207 34 46 / 0.1);
+  --syntax-keyword: #0546a0;
+  --syntax-type: #005a61;
+  --syntax-function: #684800;
+  --syntax-number: #8a3200;
+  --syntax-string: #125a24;
+  --syntax-comment: #5b2fa8;
+  --syntax-preprocessor: #93104f;
+  --syntax-pending-strength: 65%;
+}
+
 @media (prefers-color-scheme: light) {
-  :root {
+  :root:not([data-theme='dark']) {
     color-scheme: light;
     --background: #f4f6f9;
     --surface: #ffffff;

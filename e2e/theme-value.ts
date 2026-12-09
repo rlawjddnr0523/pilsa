@@ -14,3 +14,12 @@ export function themeColor(page: Page, variable: `--${string}`): Promise<string>
     return color
   }, variable)
 }
+
+/**
+ * 위쪽 막대의 테마 스위치로 테마를 고른다. 지금 테마가 이미 그 테마면 아무것도 하지 않는다.
+ * 스위치 이름은 바뀔 테마를 알려 주므로(어두운 테마일 때 "밝은 테마로 바꾸기") 그 이름의 단추가 있을 때만 누른다.
+ */
+export async function chooseTheme(page: Page, theme: 'light' | 'dark') {
+  const toggle = page.getByRole('button', { name: `${theme === 'light' ? '밝은' : '어두운'} 테마로 바꾸기` })
+  if (await toggle.count()) await toggle.click()
+}
