@@ -27,7 +27,7 @@
 | 01 | [편집기 모양 뼈대 (트레이서)](issues/01-editor-look-skeleton.md) | 에이전트 | 없음 | 병합됨 | |
 | 02 | [글 목록 서랍](issues/02-text-drawer.md) | 에이전트 | 01 | 병합됨 | |
 | 03 | [결과 화면 두 칸](issues/03-result-two-columns.md) | 에이전트 | 01 | 병합됨 | |
-| 04 | [테마 스위치와 기억](issues/04-theme-switch.md) | 에이전트 | 02 | 병합됨 | |
+| 04 | [테마 스위치와 기억](issues/04-theme-switch.md) | 에이전트 | 02 | 디버깅 중 | |
 | 05 | [Esc 메뉴와 안내 새 모양](issues/05-menu-and-notices-look.md) | 에이전트 | 03, 09 | 작업 가능 | |
 | 06 | [좁은 화면](issues/06-narrow-screen.md) | 에이전트 | 02, 03, 04, 05 | 선행 대기 | |
 | 07 | [손가락 화면 버튼과 코드 글 안내](issues/07-touch-actions.md) | 에이전트 | 06 | 선행 대기 | |
@@ -58,6 +58,7 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-09 · #04 · 병합됨 → 디버깅 중 · PR CI에서 `e2e/theme.spec.ts:148` 실패. 판의 키 처리가 단추 위 Enter를 막아 테마 스위치를 키보드로 누를 수 없다
 - 2026-12-09 · #05 · 선행 대기 → 작업 가능 · #09 병합
 - 2026-12-09 · #09 · 작업 중 → 병합됨 · `ui-overhaul`에 병합(7b4a62a), `npm run check` 통과, 브라우저에서 메뉴 ↑↓·Enter와 서랍 닫은 뒤 메뉴 복귀 확인
 - 2026-12-09 · #09 · 작업 가능 → 작업 중 · 구현 세션(Sonnet, high) 시작
