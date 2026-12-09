@@ -14,3 +14,4 @@ Status: 에이전트-준비
 
 ## Comments
 - 진행자 (2026-12-10): #08 사용자 1차 확인(아이폰 Safari·Chrome, 배포 c6b8459)에서 "한글은 자음"이 `ㅎ ㅏ ㄴ ㄱ ㅡ ㄹ` 여섯 칸 오타로 들어갔다. iOS 한국어 화면 키보드는 조합 이벤트(compositionstart/update/end) 없이 자모를 `insertText`로 넣고 입력란 안의 글을 바꿔 가며 글자를 합치는 것으로 보인다. 지금 `onInput`은 조합 밖 `insertText`를 바로 `confirm`으로 알리고 입력란을 비우므로, 자모가 하나씩 확정되고 합쳐질 앞 글자도 사라진다. 이 추정은 실제 이벤트 순서로 먼저 확인할 것. 입력 어댑터 설계는 `docs/adr/0001-os-ime-with-overlay-rendering.md` 참고. iOS의 모든 브라우저는 WebKit이라 Safari와 Chrome이 같다.
+- 진행자 (2026-12-10): 구현 세션의 시뮬레이터(iPhone 17, iOS 26.5) 2차 확인. "한글은 자음", "하나 한강" 모두 한 칸에 한 글자, 정확도 100%. 합칠 때는 늘 `deleteContentBackward` + `insertText`였고 `insertReplacementText`는 나오지 않았다. 한+ㅏ는 지우기 1번 + "하나". ⌫ 짧게는 키보드가 자기 타자를 되돌린다(자으→장). ⌫ 길게는 repeat keydown마다 한 글자씩 지우고 `deleteWordBackward`는 나오지 않았다. 한계: 입력란이 빈 뒤(이미 확정된 앞 단어)에는 키보드가 반복을 멈춰 길게 눌러도 한 글자만 지운다. 결과가 틀리지는 않는다. 고치려면 입력란에 글을 더 남기는 설계 변경이 필요해 이번에는 두었다.
