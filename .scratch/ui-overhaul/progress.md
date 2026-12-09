@@ -28,8 +28,8 @@
 | 02 | [글 목록 서랍](issues/02-text-drawer.md) | 에이전트 | 01 | 병합됨 | |
 | 03 | [결과 화면 두 칸](issues/03-result-two-columns.md) | 에이전트 | 01 | 병합됨 | |
 | 04 | [테마 스위치와 기억](issues/04-theme-switch.md) | 에이전트 | 02 | 병합됨 | |
-| 05 | [Esc 메뉴와 안내 새 모양](issues/05-menu-and-notices-look.md) | 에이전트 | 03, 09 | 작업 중 | |
-| 06 | [좁은 화면](issues/06-narrow-screen.md) | 에이전트 | 02, 03, 04, 05 | 선행 대기 | |
+| 05 | [Esc 메뉴와 안내 새 모양](issues/05-menu-and-notices-look.md) | 에이전트 | 03, 09 | 병합됨 | |
+| 06 | [좁은 화면](issues/06-narrow-screen.md) | 에이전트 | 02, 03, 04, 05 | 작업 가능 | |
 | 07 | [손가락 화면 버튼과 코드 글 안내](issues/07-touch-actions.md) | 에이전트 | 06 | 선행 대기 | |
 | 08 | [실제 아이폰으로 화면 확인](issues/08-check-on-iphone.md) | 사람 | 07 | 선행 대기 | |
 | 09 | [키보드로 글 목록 서랍 열기](issues/09-keyboard-open-drawer.md) | 에이전트 | 02 | 병합됨 | |
@@ -58,6 +58,7 @@
 
 새 항목을 위에 추가한다. 형식: `- YYYY-MM-DD · #NN · 이전 상태 → 새 상태 · 한 줄 설명`
 
+- 2026-12-09 · #05 · 작업 중 → 병합됨 · `ui-overhaul`에 병합(5a34c70, d794d07, a37f322), 사용자가 화면 확인. `npm run check` 통과
 - 2026-12-09 · #04 · 디버깅 중 → 병합됨 · 수정(af6c7cd) 병합. 테마 스위치만 키보드 초점일 때 Enter/Space로 눌리고, 마우스로 누른 뒤에는 지금 규칙대로 판으로 돌아간다. CI 결과 대기
 - 2026-12-09 · #05 · 작업 가능 → 작업 중 · 구현 세션(Sonnet, medium) 시작. 사용자가 메뉴 단추의 기본 모양을 바꿔 달라고 함
 - 2026-12-09 · #04 · 병합됨 → 디버깅 중 · PR CI에서 `e2e/theme.spec.ts:148` 실패. 판의 키 처리가 단추 위 Enter를 막아 테마 스위치를 키보드로 누를 수 없다
