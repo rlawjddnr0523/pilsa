@@ -670,7 +670,13 @@ function Result({
 function ResultGuide({ canOpenList }: { canOpenList: boolean }) {
   return (
     <p className="result-guide">
-      Enter 다음 글 · Tab, Enter 처음부터 다시{canOpenList && ' · Esc 글 목록'}
+      <kbd>Enter</kbd> 다음 글 · <kbd>Tab</kbd>, <kbd>Enter</kbd> 처음부터 다시
+      {canOpenList && (
+        <>
+          {' · '}
+          <kbd>Esc</kbd> 글 목록
+        </>
+      )}
     </p>
   )
 }

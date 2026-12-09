@@ -290,7 +290,7 @@ describe('결과 화면의 Esc', () => {
 
     finish()
 
-    expect(within(result()!).getByText(/Esc 글 목록/)).toBeDefined()
+    expect(result()!.textContent).toContain('Esc 글 목록')
   })
 
   test('Esc를 누르면 서랍이 열린다', () => {
@@ -325,7 +325,7 @@ describe('결과 화면의 Esc', () => {
     key('ArrowUp')
     key('Enter')
     expect(screen.getByText('친 글자가 없어 결과가 없습니다')).toBeDefined()
-    expect(screen.getByText(/Esc 글 목록/)).toBeDefined()
+    expect(document.querySelector('.result-guide')!.textContent).toContain('Esc 글 목록')
 
     key('Escape')
 

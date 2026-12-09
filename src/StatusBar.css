@@ -31,9 +31,3 @@
 .status-bar-key {
   margin-left: auto;
 }
-
-.status-bar kbd {
-  font-family: inherit;
-  font-weight: 600;
-  color: var(--text);
-}
