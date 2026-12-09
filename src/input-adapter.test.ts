@@ -1,6 +1,6 @@
 import { fireEvent } from '@testing-library/dom'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
-import type { AttemptInput } from './attempt'
+import { applyInput, startAttempt, type AttemptInput } from './attempt'
 import { attachInputAdapter } from './input-adapter'
 
 type Browser = 'chrome' | 'safari'
@@ -458,5 +458,223 @@ describe('Enter', () => {
     fireEvent.keyDown(input, { key: 'Enter', modifierCapsLock: true })
 
     expect(received).toEqual([{ type: 'confirm', text: '\n', capsLock: true }])
+  })
+})
+
+/**
+ * iOS 한국어 화면 키보드가 숨긴 입력란에 보내는 이벤트를 흉내 낸다(iOS의 브라우저는 모두 WebKit이다).
+ * - 조합 이벤트(compositionstart/update/end)가 없고 isComposing은 늘 거짓이다.
+ * - 자모 키는 keydown(key는 자모, keyCode 0) 뒤에 입력란의 글을 바꾼다. 앞 글자와 합쳐지면
+ *   커서 앞 글자를 지우고(deleteContentBackward) 합친 글을 넣는다(insertText). 받침이 다음 글자로
+ *   넘어가면 두 글자를 한 번에 넣는다(한 + ㅏ → '하나'). 한 번에 바꾸는 insertReplacementText도 함께 본다.
+ * - 키보드는 입력란의 커서 앞 글자에 합친다. 입력란이 비어 있으면 합칠 글자가 없어 자모만 넣는다.
+ * - 지우기 키는 막히지 않으면 치는 중인 글자를 자모 하나만큼 줄인다(한 → 하).
+ * 출처: WebKit 버그 274700, facebook/lexical#5841, sisyphuslabs/doriterm#960·#1944.
+ */
+type IosEdit = 'delete-insert' | 'replacement'
+
+function fakeIosKeyboard(el: HTMLInputElement, edit: IosEdit) {
+  /** beforeinput이 막히지 않으면 입력란의 글을 바꾸고 input을 보낸다. */
+  function change(inputType: string, data: string | null, value: string) {
+    const notCancelled = fireEvent(
+      el,
+      new InputEvent('beforeinput', { inputType, data, bubbles: true, cancelable: true }),
+    )
+    if (!notCancelled) return
+    fireEvent.input(el, { target: { value }, data, inputType, isComposing: false })
+  }
+
+  /** 커서 앞 글자를 text로 바꾼다. */
+  function replaceLast(text: string) {
+    const rest = el.value.slice(0, -1)
+    if (edit === 'replacement') {
+      change('insertReplacementText', text, rest + text)
+    } else {
+      change('deleteContentBackward', null, rest)
+      change('insertText', text, rest + text)
+    }
+  }
+
+  /** 자모 키를 누른다. 앞 글자와 합쳐지면 combined는 합친 결과다(받침이 넘어가면 두 글자). */
+  function key(jamo: string, combined?: string) {
+    fireEvent.keyDown(el, { key: jamo, keyCode: 0 })
+    if (combined !== undefined && el.value !== '') replaceLast(combined)
+    else change('insertText', jamo, el.value + jamo)
+  }
+
+  /** 자모 키를 차례로 누른다. 각 항목은 [자모, 합친 결과]이고, 합쳐지지 않으면 자모만 쓴다. */
+  function keys(...presses: (string | [string, string])[]) {
+    for (const press of presses) {
+      if (typeof press === 'string') key(press)
+      else key(...press)
+    }
+  }
+
+  /** 조합 없는 글자(공백, 문장부호)를 넣는다. */
+  function insertText(char: string) {
+    fireEvent.keyDown(el, { key: char, keyCode: char === ' ' ? 32 : 0 })
+    change('insertText', char, el.value + char)
+  }
+
+  /** 지우기 키를 누른다. 막히지 않았고 치는 중인 글자가 자모 하나만큼 줄면 shrunk는 줄어든 글자다. */
+  function backspace(shrunk?: string): boolean {
+    const notCancelled = fireEvent.keyDown(el, { key: 'Backspace', keyCode: 8 })
+    if (!notCancelled || el.value === '') return notCancelled
+    if (shrunk === undefined) change('deleteContentBackward', null, el.value.slice(0, -1))
+    else replaceLast(shrunk)
+    return notCancelled
+  }
+
+  return { keys, insertText, backspace }
+}
+
+/** 받은 입력에서 치는 중인 글자가 잠깐 비는 것(앞 글자를 지우고 합친 글을 넣는 사이)을 뺀다. */
+function withoutEmptyCompose(events: AttemptInput[]): AttemptInput[] {
+  return events.filter((event) => !(event.type === 'compose' && event.text === ''))
+}
+
+describe.each<IosEdit>(['delete-insert', 'replacement'])('iOS 한국어 화면 키보드 (%s)', (edit) => {
+  test("'한글은 자음'을 치면 한 칸에 한 글자씩 들어간다", () => {
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㅎ', ['ㅏ', '하'], ['ㄴ', '한'], 'ㄱ', ['ㅡ', '그'], ['ㄹ', '글'])
+    ios.keys('ㅇ', ['ㅡ', '으'], ['ㄴ', '은'])
+    ios.insertText(' ')
+    ios.keys('ㅈ', ['ㅏ', '자'], ['ㅇ', '장'], ['ㅡ', '자으'], ['ㅁ', '음'])
+
+    expect(withoutEmptyCompose(received)).toEqual([
+      { type: 'compose', text: 'ㅎ' },
+      { type: 'compose', text: '하' },
+      { type: 'compose', text: '한' },
+      { type: 'confirm', text: '한' },
+      { type: 'compose', text: 'ㄱ' },
+      { type: 'compose', text: '그' },
+      { type: 'compose', text: '글' },
+      { type: 'confirm', text: '글' },
+      { type: 'compose', text: 'ㅇ' },
+      { type: 'compose', text: '으' },
+      { type: 'compose', text: '은' },
+      { type: 'confirm', text: '은 ' },
+      { type: 'compose', text: 'ㅈ' },
+      { type: 'compose', text: '자' },
+      { type: 'compose', text: '장' },
+      { type: 'confirm', text: '자' }, // 장 + ㅡ → 자으: ㅇ이 다음 글자로 넘어간다
+      { type: 'compose', text: '으' },
+      { type: 'compose', text: '음' },
+    ])
+
+    const state = received.reduce(
+      (attempt, event, i) => applyInput(attempt, event, i),
+      startAttempt('한글은 자음'),
+    )
+    expect(state.chars.map((char) => char.status)).toEqual([
+      'correct',
+      'correct',
+      'correct',
+      'correct',
+      'correct',
+      'pending',
+    ])
+    expect(state.composingText).toBe('음')
+  })
+
+  test('입력란에는 아직 바뀔 수 있는 마지막 글자만 남고, 공백을 치면 비워진다', () => {
+    const ios = fakeIosKeyboard(input, edit)
+    const values: string[] = []
+
+    ios.keys('ㅎ', ['ㅏ', '하'], ['ㄴ', '한'])
+    values.push(input.value)
+    ios.keys('ㄱ')
+    values.push(input.value)
+    ios.insertText(' ')
+    values.push(input.value)
+
+    expect(values).toEqual(['한', 'ㄱ', ''])
+  })
+
+  test("받침이 다음 글자로 넘어가면(한 + ㅏ → 하나) '하'를 확정하고 '나'를 치는 중으로 둔다", () => {
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㅎ', ['ㅏ', '하'], ['ㄴ', '한'])
+    received = []
+    ios.keys(['ㅏ', '하나'])
+
+    expect(withoutEmptyCompose(received)).toEqual([
+      { type: 'confirm', text: '하' },
+      { type: 'compose', text: '나' },
+    ])
+    expect(input.value).toBe('나')
+  })
+
+  test('지우기 키는 치는 중인 글자를 키보드에 맡기고, 다 지운 뒤에는 확정된 글자를 지운다', () => {
+    const ios = fakeIosKeyboard(input, edit)
+    ios.keys('ㄱ', ['ㅏ', '가'], 'ㅎ', ['ㅏ', '하'], ['ㄴ', '한'])
+    received = []
+
+    const notCancelled = [ios.backspace('하'), ios.backspace('ㅎ'), ios.backspace()]
+    const cancelled = ios.backspace()
+
+    expect(notCancelled).toEqual([true, true, true])
+    expect(cancelled).toBe(false)
+    expect(received).toEqual([
+      ...(edit === 'delete-insert' ? [{ type: 'compose', text: '' }] : []),
+      { type: 'compose', text: '하' },
+      ...(edit === 'delete-insert' ? [{ type: 'compose', text: '' }] : []),
+      { type: 'compose', text: 'ㅎ' },
+      { type: 'compose', text: '' },
+      { type: 'delete' },
+    ])
+  })
+
+  test('지운 뒤 다시 치면 이어서 합쳐진다', () => {
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㅎ', ['ㅏ', '하'], ['ㄴ', '한'])
+    ios.backspace('하')
+    ios.keys(['ㄹ', '할'])
+
+    expect(withoutEmptyCompose(received).at(-1)).toEqual({ type: 'compose', text: '할' })
+    expect(input.value).toBe('할')
+  })
+
+  test('문장부호를 치면 치는 중인 글자와 함께 확정된다', () => {
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㄷ', ['ㅏ', '다'])
+    ios.insertText('.')
+
+    expect(withoutEmptyCompose(received)).toEqual([
+      { type: 'compose', text: 'ㄷ' },
+      { type: 'compose', text: '다' },
+      { type: 'confirm', text: '다.' },
+    ])
+    expect(input.value).toBe('')
+  })
+
+  test('입력란에서 초점이 빠지면 치는 중인 글자를 확정한다(컴퓨터 키보드의 조합처럼)', () => {
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㄷ', ['ㅏ', '다'])
+    fireEvent.blur(input)
+
+    expect(withoutEmptyCompose(received).at(-1)).toEqual({ type: 'confirm', text: '다' })
+    expect(input.value).toBe('')
+  })
+
+  test('Enter를 받는 글에서는 치는 중인 글자를 먼저 확정한다', () => {
+    detach()
+    detach = attachInputAdapter(input, (event) => received.push(event), { takesEnter: () => true })
+    const ios = fakeIosKeyboard(input, edit)
+
+    ios.keys('ㄷ', ['ㅏ', '다'])
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 13 })
+
+    expect(withoutEmptyCompose(received)).toEqual([
+      { type: 'compose', text: 'ㄷ' },
+      { type: 'compose', text: '다' },
+      { type: 'confirm', text: '다' },
+      { type: 'confirm', text: '\n' },
+    ])
+    expect(input.value).toBe('')
   })
 })
