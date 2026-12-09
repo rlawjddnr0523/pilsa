@@ -1248,3 +1248,86 @@ describe('치는 줄만 크게', () => {
     expect(currentLines()).toEqual([])
   })
 })
+
+describe('아이폰 화면 키보드로 치던 낱말이 남은 채 다시 시작하기', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  /**
+   * iOS 한국어 화면 키보드의 키 하나. 조합 이벤트 없이 커서 앞 글자를 지우고 합친 글을 넣는다.
+   * combined가 없으면 자모만 덧붙인다. 자세한 순서는 input-adapter.test.ts의 fakeIosKeyboard 참고.
+   */
+  function iosKey(input: HTMLInputElement, jamo: string, combined?: string) {
+    fireEvent.keyDown(input, { key: jamo, keyCode: 0 })
+    if (combined !== undefined) {
+      const kept = Array.from(input.value).slice(0, -1).join('')
+      fireEvent.input(input, { target: { value: kept }, inputType: 'deleteContentBackward' })
+      fireEvent.input(input, {
+        target: { value: kept + combined },
+        data: combined,
+        inputType: 'insertText',
+      })
+    } else {
+      fireEvent.input(input, {
+        target: { value: input.value + jamo },
+        data: jamo,
+        inputType: 'insertText',
+      })
+    }
+  }
+
+  /** 손가락 화면(pointer: coarse)을 흉내 낸다. jsdom에는 matchMedia가 없다. */
+  function stubCoarsePointer() {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(pointer: coarse)',
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }))
+  }
+
+  test.each([
+    {
+      name: 'Tab 다음 Enter',
+      restart: (input: HTMLInputElement) => {
+        fireEvent.keyDown(input, { key: 'Tab' })
+        fireEvent.keyDown(input, { key: 'Enter' })
+      },
+    },
+    {
+      name: 'Esc 메뉴의 처음부터 다시',
+      restart: (input: HTMLInputElement) => {
+        fireEvent.keyDown(input, { key: 'Escape' })
+        fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
+      },
+    },
+    {
+      name: '손가락 화면의 처음부터 버튼',
+      touch: true,
+      restart: () => fireEvent.click(screen.getByRole('button', { name: '처음부터' })),
+    },
+  ])('$name: 새 판의 첫 칸에 남은 글자가 들어가지 않는다', ({ restart, touch }) => {
+    if (touch) stubCoarsePointer()
+    const { clock } = manualClock()
+    render(<Practice source="한글" clock={clock} />)
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+    for (const [jamo, combined] of [
+      ['ㅎ'],
+      ['ㅏ', '하'],
+      ['ㄴ', '한'],
+      ['ㄱ'],
+      ['ㅡ', '그'],
+      ['ㄹ', '글'],
+    ] as const) {
+      iosKey(input, jamo, combined)
+    }
+    expect(input.value).toBe('한글')
+
+    // 입력란이 초점을 잃지 않은 채(blur 없이) 다시 시작한다.
+    restart(input)
+    iosKey(input, 'ㅇ')
+
+    expect(countByState('correct')).toBe(0)
+    expect(countByState('incorrect')).toBe(0)
+    expect(input.value).toBe('ㅇ')
+  })
+})

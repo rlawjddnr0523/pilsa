@@ -333,6 +333,21 @@ export function Practice({
     code ? CODE_VISIBLE_LINE_COUNT : VISIBLE_LINE_COUNT,
   )
 
+  // 입력 어댑터의 reset. 입력란이 붙어 있는 동안 효과가 채운다.
+  const resetInputRef = useRef<() => void>(() => {})
+  /**
+   * 같은 글을 처음부터 다시 한다. 다시 시작하는 길(Tab 다음 Enter, Esc 메뉴, 처음부터 버튼, 결과 창)은 모두 이것을 부른다.
+   * 아이폰 화면 키보드로 치던 낱말이 입력란에 남아 있으면 새 판의 첫 글자로 들어가므로 먼저 입력 어댑터를 비운다.
+   */
+  function restart() {
+    resetInputRef.current()
+    dispatch({ type: 'restart', at: clock.now() })
+  }
+  const restartRef = useRef(restart)
+  useEffect(() => {
+    restartRef.current = restart
+  })
+
   /** 서랍을 열어 달라고 한다. 판은 일시정지든 결과 화면이든 그대로 두고, 서랍을 닫으면 초점이 돌아온다. */
   function openList() {
     openedListRef.current = true
@@ -348,7 +363,7 @@ export function Practice({
   }
   /** 손가락 화면의 처음부터(다시) 버튼. Esc 메뉴의 "처음부터 다시"와 Tab, Enter와 같다. */
   function restartByTouch() {
-    dispatch({ type: 'restart', at: clock.now() })
+    restart()
     // 결과 창에서 다시 시작하면 입력란은 inert라 지금 초점을 받지 못한다. 결과 창이 사라진 뒤 효과가 옮긴다.
     if (!finished) inputRef.current?.focus()
   }
@@ -379,7 +394,8 @@ export function Practice({
       openList()
       return
     }
-    dispatch({ type: action, at: clock.now() })
+    if (action === 'restart') restart()
+    else dispatch({ type: action, at: clock.now() })
     inputRef.current?.focus()
   }
   /** 골라진 항목(위치)을 실행한다. */
@@ -400,7 +416,7 @@ export function Practice({
     // Esc 메뉴가 열려 있을 때와 결과 화면에서만 된다.
     const canRestartByKeys = () => !code || finishedRef.current || menuOpenRef.current
     // 메뉴가 열려 있을 때의 Enter는 골라진 항목을 실행한다. 코드 글이어도 판 입력이 아니다.
-    const detach = attachInputAdapter(
+    const adapter = attachInputAdapter(
       input,
       (event) => {
         if (!coveredRef.current) dispatch({ type: 'input', input: event, at: clock.now() })
@@ -413,6 +429,7 @@ export function Practice({
           : undefined,
       },
     )
+    resetInputRef.current = adapter.reset
     const stopTicking = clock.every(TICK_MS, () => dispatch({ type: 'tick', at: clock.now() }))
 
     // 판이 끝나 있으면 초점은 결과 창에, 아니면 입력란에 둔다.
@@ -457,7 +474,7 @@ export function Practice({
         event.preventDefault()
         tabPressed = true
       } else if (enter && afterTab && canRestartByKeys()) {
-        dispatch({ type: 'restart', at: clock.now() })
+        restartRef.current()
       } else if (enter && finishedRef.current && !event.repeat) {
         // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
         onNextRef.current?.()
@@ -507,7 +524,8 @@ export function Practice({
     document.addEventListener('visibilitychange', onVisibilityChange)
     input.addEventListener('blur', onBlur)
     return () => {
-      detach()
+      adapter()
+      resetInputRef.current = () => {}
       stopTicking()
       document.removeEventListener('pointerdown', onPointerDown)
       document.removeEventListener('keydown', onKeyDown)
@@ -601,7 +619,8 @@ export function Practice({
         <span>가</span>
         <span>a</span>
       </span>
-      {/* OS 입력기가 키 입력과 한글 조합을 받는 숨긴 입력란. 조합 중 글자만 남는다. */}
+      {/* OS 입력기가 키 입력과 한글 조합을 받는 숨긴 입력란. 컴퓨터 키보드에서는 조합 중 글자만 남는다.
+          조합 이벤트를 보내지 않는 아이폰 화면 키보드에서는 지금 치는 낱말이 남는다(입력 어댑터 참고). */}
       <input
         ref={inputRef}
         className="hidden-input"

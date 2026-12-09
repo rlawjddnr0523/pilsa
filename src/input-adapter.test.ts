@@ -849,6 +849,40 @@ describe('iOS 한국어 화면 키보드', () => {
     expect(input.value).toBe('')
   })
 
+  test('판을 다시 시작하며 reset하면 남겨 둔 낱말을 확정하지 않고 버린다', () => {
+    detach()
+    const adapter = attachInputAdapter(input, (event) => received.push(event))
+    detach = adapter
+    const ios = fakeIosKeyboard(input)
+    ios.keys('ㅎ', ['ㅏ', '하'], ['ㄴ', '한'], 'ㄱ', ['ㅡ', '그'], ['ㄹ', '글'])
+    expect(input.value).toBe('한글')
+    received = []
+
+    adapter.reset()
+    ios.keys('ㅇ')
+
+    // 새 판의 첫 칸에 '글'이 확정되지 않는다.
+    expect(received).toEqual([{ type: 'compose', text: 'ㅇ' }])
+    expect(input.value).toBe('ㅇ')
+  })
+
+  test('reset은 컴퓨터 키보드의 조합 중 글자를 건드리지 않는다', () => {
+    detach()
+    const adapter = attachInputAdapter(input, (event) => received.push(event))
+    detach = adapter
+    const ime = fakeIme(input, 'chrome')
+    ime.compose('한')
+
+    adapter.reset()
+    expect(input.value).toBe('한')
+    ime.confirm()
+
+    expect(received).toEqual([
+      { type: 'compose', text: '한' },
+      { type: 'confirm', text: '한' },
+    ])
+  })
+
   test('한 번에 바꾸는 insertReplacementText도 같은 방법으로 읽는다', () => {
     fireEvent.keyDown(input, { key: 'ㅎ', keyCode: 0 })
     fireEvent.input(input, { target: { value: 'ㅎ' }, data: 'ㅎ', inputType: 'insertText' })

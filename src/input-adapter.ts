@@ -35,12 +35,23 @@ export interface InputAdapterOptions {
   readonly takesEnter?: () => boolean
 }
 
-/** 입력란에 어댑터를 붙인다. 돌려받은 함수를 부르면 뗀다. */
+/** 붙인 입력 어댑터. 함수로 부르면 입력란에서 뗀다. */
+export interface AttachedInputAdapter {
+  (): void
+  /**
+   * 판을 다시 시작할 때 부른다. 입력란에 남겨 둔 낱말(iOS 한국어 화면 키보드)을 판에 알리지 않고 버리고
+   * 입력란을 비운다. 그러지 않으면 다음 키에 그 낱말이 새 판의 첫 글자로 확정된다.
+   * 컴퓨터 키보드의 조합 중 글자는 OS 입력기의 것이므로 건드리지 않는다.
+   */
+  reset(): void
+}
+
+/** 입력란에 어댑터를 붙인다. */
 export function attachInputAdapter(
   input: HTMLInputElement,
   emitInput: (event: AttemptInput) => void,
   { takesEnter }: InputAdapterOptions = {},
-): () => void {
+): AttachedInputAdapter {
   // 마지막 keydown 때 Caps Lock이 켜져 있었는지. 브라우저는 키 이벤트로 Caps Lock 상태를 알려 준다.
   let capsLock = false
   // 판 쪽에 마지막으로 알린 Caps Lock 상태
@@ -71,6 +82,11 @@ export function attachInputAdapter(
   /** 남겨 둔 낱말을 내려놓는다. 조합 중 글자는 확정하고 입력란을 비운다. 키보드는 새 낱말을 시작한다. */
   function releaseWord() {
     if (held !== '') emit({ type: 'confirm', text: held })
+    dropWord()
+  }
+
+  /** 남겨 둔 낱말을 판에 알리지 않고 버린다. 입력란에 낱말이 있었으면 비운다. */
+  function dropWord() {
     if (confirmedInWord !== '' || held !== '') input.value = ''
     confirmedInWord = ''
     held = ''
@@ -212,9 +228,10 @@ export function attachInputAdapter(
     ['blur', releaseWord],
   ] as const
   for (const [type, listener] of listeners) input.addEventListener(type, listener as EventListener)
-  return () => {
+  function detach() {
     for (const [type, listener] of listeners) {
       input.removeEventListener(type, listener as EventListener)
     }
   }
+  return Object.assign(detach, { reset: dropWord })
 }
