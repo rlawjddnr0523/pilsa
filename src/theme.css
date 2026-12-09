@@ -26,7 +26,7 @@
   --font-ui: 'Pretendard Variable', system-ui, sans-serif;
   --font-mono: 'D2Coding', ui-monospace, monospace;
   --background: #0b1220; /* 페이지 바탕 */
-  --surface: #111a2e; /* 판, 위쪽 막대처럼 바탕 위에 놓인 면 */
+  --surface: #111a2e; /* 글 틀, 위쪽 막대처럼 바탕 위에 놓인 면 */
   --line: #243049; /* 테두리와 나눔선 */
   --text: #e6ebf5; /* 맞음, 조합 중(중립), 화면 글자 */
   --muted: #9aa5bd; /* 덜 중요한 화면 글자 */
@@ -35,7 +35,7 @@
   --incorrect: #ff7b72; /* 틀림, 조합 중(틀림) */
   --incorrect-background: rgb(255 123 114 / 0.16);
   --cursor: var(--accent);
-  /* 코드 글의 문법 색. 안 친 글자는 이 색에 판 바탕을 섞어 흐리게 한다. */
+  /* 코드 글의 문법 색. 안 친 글자는 이 색에 글 틀 바탕을 섞어 흐리게 한다. */
   --syntax-keyword: #79b8ff;
   --syntax-type: #56d4c8;
   --syntax-function: #e8d479;

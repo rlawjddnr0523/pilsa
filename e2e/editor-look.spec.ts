@@ -42,7 +42,7 @@ for (const [language, text] of [
   ['en', 'The quick brown fox.'],
   ['c', 'int main(void) {\n    return 0;\n}'],
 ] as const) {
-  test(`${language} 글은 테두리 있는 판 안에 있고, 판 아래쪽에 상태 막대가 붙는다`, async ({
+  test(`${language} 글은 글 틀 안에 있고, 글 틀 아래쪽에 상태 막대가 붙는다`, async ({
     page,
   }) => {
     await startWithText(page, text, language)
@@ -57,7 +57,7 @@ for (const [language, text] of [
     await expect(statusBar.getByRole('term')).toHaveText(['타수', '정확도', '시간'])
     await expect(statusBar).toContainText('Esc')
     await expect(statusBar).toContainText('일시정지')
-    // 상태 막대는 원문보다 아래, 판의 아래쪽 끝에 붙어 있다.
+    // 상태 막대는 원문보다 아래, 글 틀의 아래쪽 끝에 붙어 있다.
     const [sheetBox, sourceBox, barBox] = await Promise.all(
       [sheet, sheet.locator('.source'), statusBar].map((l) => l.boundingBox()),
     )

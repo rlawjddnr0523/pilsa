@@ -49,7 +49,7 @@ for (const language of ['c', 'java']) {
       page,
     }) => {
       await open(page, language, scheme)
-      // 원문은 판 위에 놓이므로 판의 바탕과 견준다.
+      // 원문은 글 틀 위에 놓이므로 글 틀의 바탕과 견준다.
       const background = await rgbOf(page.locator('.sheet'), 'background-color')
 
       const pending = await colorsAt(page)

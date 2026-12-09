@@ -1,4 +1,4 @@
-/* 상태 막대. 판 아래쪽에 붙어 작은 글자로 지표를 보여 준다. */
+/* 상태 막대. 글 틀 아래쪽에 붙어 작은 글자로 지표를 보여 준다. */
 .status-bar {
   display: flex;
   align-items: center;
