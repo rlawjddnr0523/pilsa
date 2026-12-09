@@ -1,5 +1,5 @@
 import { startWithPracticeText, startWithText } from './practice-text'
-import { chooseTheme } from './theme-value'
+import { chooseTheme, themeColor } from './theme-value'
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test'
 
 function setComposition(cdp: CDPSession, text: string) {
@@ -183,3 +183,75 @@ test('움직임 줄이기를 켜면 테마를 바꿀 때 색이 전환 없이 �
     await expect(page.locator(selector)).toHaveCSS('transition-duration', '0s')
   }
 })
+
+/** 반투명한 색(rgba)을 불투명한 바탕(rgb) 위에 얹은 색을 rgb 문자열로 돌려준다. */
+function over(translucent: string, base: string): string {
+  const [r, g, b, a = 1] = translucent.match(/[\d.]+/g)!.map(Number)
+  const [br, bg, bb] = base.match(/\d+/g)!.map(Number)
+  const mix = (top: number, bottom: number) => Math.round(top * a + bottom * (1 - a))
+  return `rgb(${mix(r!, br!)}, ${mix(g!, bg!)}, ${mix(b!, bb!)})`
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: 입력 안내(한/영, Caps Lock)의 글자는 안내 면 위에서 대비 4.5:1 이상이다`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await startWithText(page, 'abc', 'en')
+    await chooseTheme(page, theme)
+    await page.locator('.source').click()
+    const cdp = await page.context().newCDPSession(page)
+
+    await cdp.send('Input.imeSetComposition', { text: 'ㅑ', selectionStart: 1, selectionEnd: 1 })
+    await page.getByLabel('연습 입력').evaluate((input) =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', modifierCapsLock: true, bubbles: true })),
+    )
+
+    // 안내는 글 틀 면(--surface) 위에 옅은 틀림 색을 얹은 면이다.
+    const face = over(await themeColor(page, '--incorrect-background'), await themeColor(page, '--surface'))
+    const notices = page.locator('.input-notices > *')
+    await expect(notices).toHaveCount(2)
+    for (const notice of await notices.all()) {
+      expect(contrast(await style(notice, 'color'), face)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+
+  test(`${theme}: 부분 결과, 결과 화면, 서랍의 글자는 놓인 바탕 위에서 대비 4.5:1 이상이다`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: theme })
+    await startWithText(page, 'The quick brown fox.', 'en')
+    await chooseTheme(page, theme)
+    await page.locator('.source').click()
+    await page.keyboard.type('x') // 틀린 글자 하나
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: '그만두기' }).click()
+
+    // 결과 화면은 페이지 바탕 위에 있다.
+    const result = page.getByRole('region', { name: '결과' })
+    await expect(result.getByText('부분 결과')).toBeVisible()
+    const background = await bodyBackground(page)
+    for (const target of [
+      result.getByText('부분 결과'),
+      result.getByRole('term').first(),
+      result.getByRole('definition').first(),
+      result.getByRole('region', { name: '자주 틀린 글자' }).getByRole('heading'),
+      result.locator('.frequent-jamo li').first(),
+      result.locator('.result-guide'),
+    ]) {
+      expect(contrast(await style(target, 'color'), background)).toBeGreaterThanOrEqual(4.5)
+    }
+
+    // 서랍은 글 틀과 같은 면(--surface) 위에 있다.
+    await page.keyboard.press('Escape') // 결과 화면의 Esc는 서랍을 연다
+    const drawer = page.getByRole('dialog', { name: '글 목록' })
+    await expect(drawer).toBeVisible()
+    const surface = await style(drawer.locator('.text-drawer'), 'background-color')
+    for (const target of [
+      drawer.getByRole('heading', { name: '글 목록' }),
+      drawer.getByRole('tab').first(),
+      drawer.locator('.text-card-title').first(),
+      drawer.locator('.text-card-length').first(),
+      drawer.locator('.text-card-preview').first(),
+      drawer.locator('.text-drawer-guide'),
+    ]) {
+      expect(contrast(await style(target, 'color'), surface)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+}
