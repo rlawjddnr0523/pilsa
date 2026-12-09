@@ -227,11 +227,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '그만두기' }).click()
 
-    // 결과 화면은 페이지 바탕 위에 있다.
-    const result = page.getByRole('region', { name: '결과' })
+    // 결과 창은 글 틀과 같은 면(--surface) 위에 있다.
+    const result = page.getByRole('dialog', { name: '결과' })
     await expect(result.getByText('부분 결과')).toBeVisible()
-    const background = await bodyBackground(page)
+    const background = await style(result, 'background-color')
     for (const target of [
+      result.getByRole('heading', { name: '결과' }),
       result.getByText('부분 결과'),
       result.getByRole('term').first(),
       result.getByRole('definition').first(),

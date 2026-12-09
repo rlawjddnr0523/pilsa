@@ -43,7 +43,7 @@ test('시작 통로로 지정한 영어 원문을 키보드로 끝까지 치면 
   await page.keyboard.type(englishText)
 
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
-  const result = page.getByRole('region', { name: '결과' })
+  const result = page.getByRole('dialog', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result.getByRole('definition').nth(1)).toHaveText('100%')
   // 분당 타수는 크게, WPM은 그 옆에 작게 보인다.
@@ -127,5 +127,5 @@ test('영어 글에서도 Esc 메뉴와 단어 지우기가 동작한다', async
   await page.keyboard.press('Escape')
   await expect(page.getByRole('group', { name: '일시정지 메뉴' })).toBeVisible()
   await page.getByRole('button', { name: '그만두기' }).click()
-  await expect(page.getByRole('region', { name: '결과' })).toContainText('부분 결과')
+  await expect(page.getByRole('dialog', { name: '결과' })).toContainText('부분 결과')
 })

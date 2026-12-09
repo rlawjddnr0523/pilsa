@@ -51,7 +51,7 @@ function setup(props: Partial<Parameters<typeof Practice>[0]> = {}) {
 }
 
 const statusBar = () => within(screen.getByRole('region', { name: '상태 막대' }))
-const resultRegion = () => within(screen.getByRole('region', { name: '결과' }))
+const resultRegion = () => within(screen.getByRole('dialog', { name: '결과' }))
 const menu = () => screen.queryByRole('group', { name: '일시정지 메뉴' })
 const doneCount = () => document.querySelectorAll('.char[data-state="correct"]').length
 const CODE_NOTICE = '코드 연습은 실제 키보드에서 하세요'
@@ -185,7 +185,7 @@ describe('손가락 화면(pointer: coarse)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
 
-    expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+    expect(screen.queryByRole('dialog', { name: '결과' })).toBeNull()
     expect(doneCount()).toBe(0)
     expect(document.activeElement).toBe(input)
   })
@@ -228,7 +228,7 @@ describe('손가락 화면(pointer: coarse)', () => {
     fireEvent.click(screen.getByRole('button', { name: '처음부터 다시' }))
 
     expect(onNext).not.toHaveBeenCalled()
-    expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+    expect(screen.getByRole('dialog', { name: '결과' })).toBeDefined()
   })
 
   test('코드 글이면 글 틀 위에 실제 키보드 안내가 있다', () => {

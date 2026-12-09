@@ -9,7 +9,7 @@ const text = 'abc def'
 
 const menu = (page: Page) => page.getByRole('group', { name: '일시정지 메뉴' })
 const drawer = (page: Page) => page.getByRole('dialog', { name: '글 목록' })
-const result = (page: Page) => page.getByRole('region', { name: '결과' })
+const result = (page: Page) => page.getByRole('dialog', { name: '결과' })
 const input = (page: Page) => page.getByLabel('연습 입력')
 
 async function start(page: Page, lang?: string) {
@@ -102,7 +102,7 @@ test('결과 화면에서 Esc로 서랍을 열고 닫으면 결과 화면으로 
 
   await expect(drawer(page)).toHaveCount(0)
   await expect(result(page)).toBeVisible()
-  await expect(input(page)).toBeFocused()
+  await expect(result(page)).toBeFocused()
 })
 
 test('Esc 메뉴에서 연 서랍에서 글을 고르면 그 글로 새 판이 시작되고 바로 칠 수 있다', async ({

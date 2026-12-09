@@ -171,7 +171,7 @@ test('메뉴의 그만두기는 거기까지 친 결과를 보여 준다', () =>
 
   expect(menu()).toBeNull()
   expect(guide()).toBeNull()
-  expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+  expect(screen.getByRole('dialog', { name: '결과' })).toBeDefined()
 })
 
 test('포커스를 잃으면 일시정지되고, 클릭하면 포커스가 돌아오며 이어 한다', () => {
@@ -249,7 +249,7 @@ test('글 중간 한/영 불일치는 오타로 세고 안내를 띄운다', () 
   expect(metric('정확도')).toBe('50%')
 })
 
-const resultRegion = () => screen.queryByRole('region', { name: '결과' })
+const resultRegion = () => screen.queryByRole('dialog', { name: '결과' })
 
 /** 결과 화면에서 이름이 name인 값 */
 const resultValue = (name: string) => {

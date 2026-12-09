@@ -16,7 +16,7 @@ async function startCode(page: Page, source: string = code) {
   await expect(page.getByLabel('연습 입력')).toBeFocused()
 }
 
-const result = (page: Page) => page.getByRole('region', { name: '결과' })
+const result = (page: Page) => page.getByRole('dialog', { name: '결과' })
 
 test('코드 원문이 줄 모양과 들여쓰기 그대로 보인다', async ({ page }) => {
   await startCode(page)

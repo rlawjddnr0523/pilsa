@@ -29,7 +29,7 @@ function setup(source: string, sessionTypoPairs: readonly TypoPair[] = []) {
   return { input, type, advance, quit }
 }
 
-const result = () => within(screen.getByRole('region', { name: '결과' }))
+const result = () => within(screen.getByRole('dialog', { name: '결과' }))
 
 const terms = () => result().getAllByRole('term').map((term) => term.textContent)
 
