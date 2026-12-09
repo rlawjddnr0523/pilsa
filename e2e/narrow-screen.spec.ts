@@ -88,9 +88,13 @@ test('360px에서 글 목록 서랍은 화면 폭의 거의 전부를 덮고 가
   const drawer = page.getByRole('dialog', { name: '글 목록' })
   await expect(drawer).toBeVisible()
 
+  // 서랍은 오른쪽에서 밀려 나오므로 움직임이 끝난 뒤에 잰다.
+  await page
+    .locator('.text-drawer')
+    .evaluate((el) => Promise.all(el.getAnimations().map((animation) => animation.finished)))
   const box = (await page.locator('.text-drawer').boundingBox())!
   expect(box.width).toBeGreaterThanOrEqual(NARROW.width * 0.9)
-  expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width)
+  expect(box.x + box.width).toBeCloseTo(NARROW.width, 0)
   await expectNoPageScroll(page)
   // 키 안내는 서랍 아래에 남아 있다.
   await expect(drawer.locator('.text-drawer-guide')).toBeVisible()
@@ -106,6 +110,8 @@ for (const [name, text, lang, typed] of [
   }) => {
     await page.setViewportSize(NARROW)
     await startWithText(page, text, lang)
+    await page.locator('.source').click()
+    await expect(page.getByLabel('연습 입력')).toBeFocused()
     await page.keyboard.type(typed)
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '그만두기' }).click()

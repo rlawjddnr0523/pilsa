@@ -1,7 +1,7 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { toJamo, toSyllable } from '../src/hangul'
 import { builtinTexts } from '../src/builtin-texts'
-import { practiceText, startWithPracticeText } from './practice-text'
+import { practiceText, startWithPracticeText, startWithText } from './practice-text'
 import { themeColor } from './theme-value'
 
 function setComposition(cdp: CDPSession, text: string) {
@@ -176,7 +176,11 @@ test.describe('줄 나눔과 3줄 표시', () => {
   })
 
   test('커서가 셋째 줄로 넘어가면 한 줄씩 올라가 커서 줄이 둘째 줄에 온다', async ({ page }) => {
-    const cdp = await startTyping(page)
+    // 좁은 화면(640px 이하)은 글자가 작아 practiceText 하나가 3줄에 다 들어가므로, 더 긴 글로 친다.
+    await startWithText(page, `${practiceText} ${practiceText}`)
+    await page.locator('.source').click()
+    await expect(page.getByLabel('연습 입력')).toBeFocused()
+    const cdp = await page.context().newCDPSession(page)
     const lines = page.locator('.line')
     const firstLineBefore = (await lines.first().textContent())!
 
