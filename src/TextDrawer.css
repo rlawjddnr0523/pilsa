@@ -91,4 +91,20 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0 1rem 1.5rem;
+  /* ↑↓로 초점을 옮기면 그 카드가 보이게 스크롤된다. 위에 붙은 언어 탭 줄에 가리지 않도록 그만큼 띄운다. */
+  scroll-padding-top: 3.5rem;
+  scroll-padding-bottom: 0.75rem;
+}
+
+/* 서랍 아래쪽의 키 안내. Esc 메뉴 아래 안내(.pause-menu-guide)와 같은 색과 크기다. */
+.text-drawer-guide {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.text-drawer-guide kbd + kbd {
+  margin-left: 0.2em;
 }

@@ -39,6 +39,7 @@ export function LanguageSelect({
   const id = useId()
   const selected: Tab = isCodeLanguage(value) ? CODE : value
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const radioRefs = useRef<Partial<Record<CodeLanguage, HTMLInputElement | null>>>({})
 
   const choose = (tab: Tab) => {
     if (tab !== selected) onChange(tab === CODE ? lastCodeLanguage : tab)
@@ -57,9 +58,20 @@ export function LanguageSelect({
     tabRefs.current[next]?.focus()
   }
 
+  /** C/Java 줄의 ←→는 코드 언어를 바꾼다. 끝에서는 반대쪽 끝으로 간다. */
+  const moveCodeLanguage = (event: KeyboardEvent, current: CodeLanguage) => {
+    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+    if (step === undefined) return
+    event.preventDefault()
+    const index = codeLanguages.indexOf(current)
+    const next = codeLanguages[(index + step + codeLanguages.length) % codeLanguages.length]!
+    onChange(next)
+    radioRefs.current[next]?.focus()
+  }
+
   return (
     <>
-      <div className="language-tabs" role="tablist" aria-label="언어">
+      <div className="language-tabs" role="tablist" aria-label="언어" data-drawer-row>
         {TABS.map(([tab, name], index) => (
           <button
             key={tab}
@@ -86,10 +98,19 @@ export function LanguageSelect({
         aria-labelledby={`${id}-${selected}`}
       >
         {isCodeLanguage(value) && (
-          <fieldset className="code-language-select" role="radiogroup" aria-label="코드 언어">
+          <fieldset
+            className="code-language-select"
+            role="radiogroup"
+            aria-label="코드 언어"
+            data-drawer-row
+            onKeyDown={(event) => moveCodeLanguage(event, value)}
+          >
             {codeLanguages.map((language) => (
               <label key={language}>
                 <input
+                  ref={(element) => {
+                    radioRefs.current[language] = element
+                  }}
                   type="radio"
                   name="code-language"
                   value={language}
