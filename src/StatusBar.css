@@ -1,0 +1,39 @@
+/* 상태 막대. 판 아래쪽에 붙어 작은 글자로 지표를 보여 준다. */
+.status-bar {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 0.5rem 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.status-bar dl {
+  display: flex;
+  gap: 1.5rem;
+  margin: 0;
+}
+
+.status-bar dl > div {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.status-bar dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--text);
+  /* 숫자 폭을 같게 해 값이 바뀌어도 글자가 흔들리지 않는다. */
+  font-variant-numeric: tabular-nums;
+}
+
+.status-bar-key {
+  margin-left: auto;
+}
+
+.status-bar kbd {
+  font-family: inherit;
+  font-weight: 600;
+  color: var(--text);
+}

@@ -13,9 +13,9 @@ async function startTyping(page: Page) {
   await expect(first).toHaveAttribute('data-state', 'correct')
 }
 
-const metrics = (page: Page) => page.getByRole('region', { name: '실시간 지표' })
+const metrics = (page: Page) => page.getByRole('region', { name: '상태 막대' })
 
-test('페이지를 열면 숨긴 입력란에 포커스되고, 실시간 지표가 보인다', async ({ page }) => {
+test('페이지를 열면 숨긴 입력란에 포커스되고, 상태 막대에 지표가 보인다', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByLabel('연습 입력')).toBeFocused()

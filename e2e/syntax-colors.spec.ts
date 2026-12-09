@@ -48,7 +48,8 @@ for (const language of ['c', 'java']) {
       page,
     }) => {
       await open(page, language, scheme)
-      const background = await rgbOf(page.locator('body'), 'background-color')
+      // 원문은 판 위에 놓이므로 판의 바탕과 견준다.
+      const background = await rgbOf(page.locator('.sheet'), 'background-color')
 
       const pending = await colorsAt(page)
       expect(new Set(pending.map(String)).size).toBe(pending.length)
@@ -83,7 +84,7 @@ test('한국어와 영어 글에는 문법 색이 없다', async ({ page }) => {
   for (const language of ['ko', 'en']) {
     await startWithText(page, code, language)
 
-    await expect(page.locator('.char').first()).toHaveCSS('color', 'rgb(139, 148, 158)')
+    await expect(page.locator('.char').first()).toHaveCSS('color', 'rgb(135, 146, 171)')
     await expect(page.locator('.char[data-syntax]')).toHaveCount(0)
   }
 })

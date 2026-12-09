@@ -15,6 +15,7 @@ import {
 import { systemClock, type Clock } from './clock'
 import { attachInputAdapter } from './input-adapter'
 import { DEFAULT_LANGUAGE, isCodeLanguage, type CodeLanguage, type Language } from './language'
+import { formatPercent, formatTypingTime } from './metric-format'
 import {
   breakLines,
   CODE_VISIBLE_LINE_COUNT,
@@ -22,6 +23,9 @@ import {
   VISIBLE_LINE_COUNT,
   visibleLines,
 } from './line-break'
+import './Practice.css'
+import './Result.css'
+import { StatusBar } from './StatusBar'
 import { syntaxColors } from './syntax-colors'
 import {
   checkIdle,
@@ -35,7 +39,7 @@ import {
   type TimerState,
 } from './timer'
 
-/** 실시간 지표와 무입력 일시정지를 확인하는 간격(ms) */
+/** 상태 막대와 무입력 일시정지를 확인하는 간격(ms) */
 const TICK_MS = 200
 
 /** 결과 화면에 보여 줄 자주 틀린 자모(영어는 자주 틀린 글자)의 수 */
@@ -180,6 +184,7 @@ interface PracticeProps {
 
 /**
  * 원문 하나로 판을 한 번 친다. 원문 위에 바로 치는 덮어쓰기형 화면이다.
+ * 원문은 테두리 있는 판 안에 있고, 판 아래쪽에 상태 막대가 붙는다.
  * 한국어와 영어 글은 화면 폭에 맞춘 3줄을 보여 준다. 코드 글은 편집기처럼 원문의 줄 모양 그대로
  * 줄 번호를 붙여 15줄을 보여 주고 문법 색을 입힌다. 좁은 창에서 긴 코드 줄은 보기에만 접힌다.
  */
@@ -336,43 +341,47 @@ export function Practice({
 
   return (
     <div className="practice" data-paused={paused ? '' : undefined}>
-      <LiveMetrics result={result} />
-      <div ref={sourceRef} className="source" data-code={code ? '' : undefined}>
-        {shown.map((lineIndex) => {
-          const [start, end] = lines[lineIndex]!
-          return (
-            // 줄 번호는 글자가 아니라 속성으로 두고 CSS가 그린다. 접힌 줄에는 번호가 더 붙지 않는다.
-            <p key={lineIndex} className="line" data-line-number={code ? lineIndex + 1 : undefined}>
-              {attempt.chars.slice(start, end).map((char, k) => {
-                const i = start + k
-                // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.
-                const composingHere = i === attempt.cursor && attempt.composingText !== ''
-                return (
-                  <span
-                    key={i}
-                    className="char"
-                    data-state={char.status}
-                    data-syntax={syntax?.[i]}
-                    data-cursor={i === attempt.cursor ? '' : undefined}
-                    data-auto-closer={char.autoCloser ? '' : undefined}
-                    data-composing={composingHere ? attempt.composingStatus : undefined}
-                  >
-                    {/* 빈 줄의 줄바꿈은 치지 않으므로 아무것도 그리지 않는다. */}
-                    {composingHere
-                      ? attempt.composingText
-                      : char.autoIndent && char.expected === '\n'
-                        ? null
-                        : glyphOf(char.expected)}
-                    {/* 틀린 글자 위에 실제로 친 글자를 작게 그린다. */}
-                    {char.status === 'incorrect' && (
-                      <span className="typed">{glyphOf(char.typed!)}</span>
-                    )}
-                  </span>
-                )
-              })}
-            </p>
-          )
-        })}
+      <div className="sheet">
+        <div className="sheet-body">
+          <div ref={sourceRef} className="source" data-code={code ? '' : undefined}>
+            {shown.map((lineIndex) => {
+              const [start, end] = lines[lineIndex]!
+              return (
+                // 줄 번호는 글자가 아니라 속성으로 두고 CSS가 그린다. 접힌 줄에는 번호가 더 붙지 않는다.
+                <p key={lineIndex} className="line" data-line-number={code ? lineIndex + 1 : undefined}>
+                  {attempt.chars.slice(start, end).map((char, k) => {
+                    const i = start + k
+                    // 조합 중 글자는 원문 글자 대신 그 자리에 그린다. 확정되면 원문 글자로 돌아간다.
+                    const composingHere = i === attempt.cursor && attempt.composingText !== ''
+                    return (
+                      <span
+                        key={i}
+                        className="char"
+                        data-state={char.status}
+                        data-syntax={syntax?.[i]}
+                        data-cursor={i === attempt.cursor ? '' : undefined}
+                        data-auto-closer={char.autoCloser ? '' : undefined}
+                        data-composing={composingHere ? attempt.composingStatus : undefined}
+                      >
+                        {/* 빈 줄의 줄바꿈은 치지 않으므로 아무것도 그리지 않는다. */}
+                        {composingHere
+                          ? attempt.composingText
+                          : char.autoIndent && char.expected === '\n'
+                            ? null
+                            : glyphOf(char.expected)}
+                        {/* 틀린 글자 위에 실제로 친 글자를 작게 그린다. */}
+                        {char.status === 'incorrect' && (
+                          <span className="typed">{glyphOf(char.typed!)}</span>
+                        )}
+                      </span>
+                    )
+                  })}
+                </p>
+              )
+            })}
+          </div>
+        </div>
+        <StatusBar result={result} showsPauseKey={!finished} />
       </div>
       {/* 글자 너비를 재는 보이지 않는 견본. 원문과 같은 글꼴로 그린다. */}
       <span ref={probeRef} className="probe" aria-hidden="true">
@@ -476,24 +485,8 @@ function isActivationKey(event: KeyboardEvent): boolean {
   return event.key === 'Enter' || event.key === ' '
 }
 
-const percent = new Intl.NumberFormat('ko-KR', { style: 'percent', maximumFractionDigits: 1 })
-
-/** 실제로 친 시간을 분:초로 쓴다. */
-function formatTypingTime(ms: number): string {
-  const seconds = Math.floor(ms / 1000)
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-/** 타수, 정확도, (고친 오타 수,) 실제로 친 시간을 이름과 값의 목록으로 쓴다. wpm이 있으면 타수에 작게 덧붙인다. */
-function Metrics({
-  result,
-  withFixedTypos,
-  wpm,
-}: {
-  result: AttemptResult
-  withFixedTypos: boolean
-  wpm?: number
-}) {
+/** 결과의 타수, 정확도, 고친 오타 수, 실제로 친 시간을 이름과 값의 목록으로 쓴다. wpm이 있으면 타수에 작게 덧붙인다. */
+function Metrics({ result, wpm }: { result: AttemptResult; wpm?: number }) {
   const keystrokes = Math.round(result.keystrokesPerMinute)
   return (
     <dl>
@@ -509,25 +502,12 @@ function Metrics({
         )}
       </dd>
       <dt>정확도</dt>
-      <dd>{percent.format(result.accuracy)}</dd>
-      {withFixedTypos && (
-        <>
-          <dt>고친 오타</dt>
-          <dd>{result.fixedTypoCount}</dd>
-        </>
-      )}
+      <dd>{formatPercent(result.accuracy)}</dd>
+      <dt>고친 오타</dt>
+      <dd>{result.fixedTypoCount}</dd>
       <dt>시간</dt>
       <dd>{formatTypingTime(result.typingMs)}</dd>
     </dl>
-  )
-}
-
-/** 치는 동안 작게 보이는 누적 평균 타수, 정확도, 실제로 친 시간 */
-function LiveMetrics({ result }: { result: AttemptResult }) {
-  return (
-    <section className="live-metrics" aria-label="실시간 지표">
-      <Metrics result={result} withFixedTypos={false} />
-    </section>
   )
 }
 
@@ -562,7 +542,7 @@ function Result({
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
-      <Metrics result={result} withFixedTypos wpm={wpm} />
+      <Metrics result={result} wpm={wpm} />
       {frequent.length > 0 && (
         <section className="frequent-jamo" aria-label={frequentTitle}>
           <h2>{frequentTitle}</h2>

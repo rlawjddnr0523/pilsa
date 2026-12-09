@@ -22,6 +22,37 @@ test('앱이 본문 영역을 그린다', () => {
   expect(screen.getByRole('main')).toBeDefined()
 })
 
+const topBar = () => within(screen.getByRole('banner'))
+
+/** 위쪽 막대 가운데의 지금 글 제목과 언어 */
+const currentTextLabel = () =>
+  screen.getByRole('group', { name: '지금 글' }).textContent
+
+test('위쪽 막대에 pilsa 이름, 글 목록 버튼, 지금 글의 제목과 언어가 보인다', () => {
+  render(<App random={() => 0} />)
+
+  expect(topBar().getByText('pilsa')).toBeDefined()
+  expect(topBar().getByRole('button', { name: '글 목록' })).toBeDefined()
+  expect(currentTextLabel()).toBe(`${builtinTexts[0]!.title}한국어`)
+})
+
+test('다른 글을 고르면 위쪽 막대의 제목과 언어가 그 글로 바뀐다', () => {
+  const target = builtinEnglishTexts.at(-1)!
+  render(<App random={() => 0} />)
+
+  fireEvent.click(topBar().getByRole('button', { name: '글 목록' }))
+  fireEvent.click(languageChoice('영어'))
+  fireEvent.click(screen.getByRole('button', { name: target.title }))
+
+  expect(currentTextLabel()).toBe(`${target.title}영어`)
+})
+
+test('시작 통로로 연 글은 제목 없이 언어만 보인다', () => {
+  render(<App testEntry={{ source: 'x;', language: 'java' }} />)
+
+  expect(currentTextLabel()).toBe('Java')
+})
+
 test('글 붙여넣기 버튼이 보이지 않는다', () => {
   render(<App random={() => 0} />)
 

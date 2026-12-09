@@ -1,20 +1,41 @@
-/* 글꼴과 테마. 어두운 테마가 기본이고, 시스템 설정이 밝은 테마일 때만 밝은 테마로 바꾼다. */
+/*
+ * 글꼴과 테마 값. 화면 코드는 색 값을 직접 쓰지 않고 여기의 변수만 쓴다.
+ * 어두운 테마(남색 계열)가 기본이고, 시스템 설정이 밝은 테마일 때만 밝은 테마(흰색과 옅은 회색)로 바꾼다.
+ * 글자 색은 놓이는 배경(--background, --surface) 위에서 대비 4.5:1 이상이다.
+ * 흐린 문법 색(안 친 코드 글자)만 일부러 흐리게 두어 3:1 이상이다.
+ */
+
+/* 연습 글 글꼴 */
 @font-face {
   font-family: 'D2Coding';
   src: url('/fonts/D2Coding.woff') format('woff');
   font-display: swap;
 }
 
+/* 화면 글자 글꼴. 굵기를 하나의 파일로 담은 가변 글꼴이다. */
+@font-face {
+  font-family: 'Pretendard Variable';
+  src: url('/fonts/PretendardVariable.woff2') format('woff2');
+  font-weight: 45 920;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: dark;
+  --font-ui: 'Pretendard Variable', system-ui, sans-serif;
   --font-mono: 'D2Coding', ui-monospace, monospace;
-  --background: #1b1d21;
-  --text: #e6e8eb; /* 맞음, 조합 중(중립) */
-  --pending: #8b949e; /* 아직 안 침 */
+  --background: #0b1220; /* 페이지 바탕 */
+  --surface: #111a2e; /* 판, 위쪽 막대처럼 바탕 위에 놓인 면 */
+  --line: #243049; /* 테두리와 나눔선 */
+  --text: #e6ebf5; /* 맞음, 조합 중(중립), 화면 글자 */
+  --muted: #9aa5bd; /* 덜 중요한 화면 글자 */
+  --pending: #8792ab; /* 아직 안 침 */
+  --accent: #5ea1ff; /* 강조색. 커서와 키보드 초점 */
   --incorrect: #ff7b72; /* 틀림, 조합 중(틀림) */
   --incorrect-background: rgb(255 123 114 / 0.16);
-  --cursor: #58a6ff;
-  /* 코드 글의 문법 색. 안 친 글자는 이 색에 배경을 섞어 흐리게 한다. */
+  --cursor: var(--accent);
+  /* 코드 글의 문법 색. 안 친 글자는 이 색에 판 바탕을 섞어 흐리게 한다. */
   --syntax-keyword: #79b8ff;
   --syntax-type: #56d4c8;
   --syntax-function: #e8d479;
@@ -28,12 +49,15 @@
 @media (prefers-color-scheme: light) {
   :root {
     color-scheme: light;
-    --background: #fafafa;
-    --text: #1f1f1f;
-    --pending: #767676;
-    --incorrect: #d32f2f;
-    --incorrect-background: rgb(211 47 47 / 0.12);
-    --cursor: #1f6feb;
+    --background: #f4f6f9;
+    --surface: #ffffff;
+    --line: #d6dce4;
+    --text: #1f2328;
+    --muted: #57606a;
+    --pending: #6a737d;
+    --accent: #0a69da;
+    --incorrect: #cf222e;
+    --incorrect-background: rgb(207 34 46 / 0.1);
     --syntax-keyword: #0546a0;
     --syntax-type: #005a61;
     --syntax-function: #684800;
@@ -49,4 +73,21 @@ body {
   margin: 0;
   background: var(--background);
   color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+}
+
+/* 누르는 곳은 44px 이상이다. */
+button {
+  min-width: 44px;
+  min-height: 44px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* 키보드로 고른 곳은 강조색 테두리로 보인다. */
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }

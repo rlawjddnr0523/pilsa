@@ -18,6 +18,7 @@ import { pickRandomTextIn, textsIn } from './pick-text'
 import { codeSource, joinLines } from './reflow'
 import { Practice } from './Practice'
 import { TextList } from './TextList'
+import { TopBar } from './TopBar'
 import type { TestEntry } from './test-entry'
 
 /** 코드 언어별 내장 글. 코드 언어를 더하면 여기에 그 언어의 글이 있어야 한다. */
@@ -34,11 +35,12 @@ const allTexts: readonly BuiltinText[] = [
 ]
 
 interface Session {
-  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면(테스트 전용 시작 통로) textId는 null이다. */
+  /** 지금 치는 글. key가 바뀌면 새 판이 시작된다. 내장 글이 아니면(테스트 전용 시작 통로) textId와 title은 null이다. */
   readonly current: {
     readonly key: string
     readonly source: string
     readonly textId: string | null
+    readonly title: string | null
     readonly language: Language
   }
   /** 이번 세션에 마지막으로 고른 코드 언어. 고른 적이 없으면 C다. */
@@ -52,16 +54,21 @@ interface Session {
 }
 
 const emptySession: Session = {
-  current: { key: '', source: '', textId: null, language: DEFAULT_LANGUAGE },
+  current: { key: '', source: '', textId: null, title: null, language: DEFAULT_LANGUAGE },
   lastCodeLanguage: DEFAULT_CODE_LANGUAGE,
   playedIds: new Set(),
   results: [],
   serial: 0,
 }
 
-/** 원문 하나로 새 판을 시작한다. 내장 글이 아니면(테스트 전용 시작 통로) id는 null이다. */
+/** 원문 하나로 새 판을 시작한다. 내장 글이 아니면(테스트 전용 시작 통로) id와 title은 null이다. */
 function startText(
-  text: { readonly id: string | null; readonly source: string; readonly language: Language },
+  text: {
+    readonly id: string | null
+    readonly title: string | null
+    readonly source: string
+    readonly language: Language
+  },
   previous: Session,
 ): Session {
   const serial = previous.serial + 1
@@ -72,6 +79,7 @@ function startText(
       // 코드 글은 줄 구조를 유지해야 해서 이어 붙이지 않는다(ADR-0004).
       source: isCodeLanguage(text.language) ? codeSource(text.source) : joinLines(text.source),
       textId: text.id,
+      title: text.title,
       language: text.language,
     },
     lastCodeLanguage: isCodeLanguage(text.language) ? text.language : previous.lastCodeLanguage,
@@ -93,7 +101,7 @@ export function App({
   const [session, setSession] = useState(() =>
     startText(
       testEntry
-        ? { id: null, ...testEntry }
+        ? { id: null, title: null, ...testEntry }
         : // 사이트를 열면 한국어 무작위 글로 시작한다.
           pickRandomTextIn(allTexts, 'ko', new Set(), random),
       emptySession,
@@ -129,37 +137,42 @@ export function App({
   }
 
   return (
-    <main>
-      <button type="button" onClick={() => setListOpen((open) => !open)}>
-        글 목록
-      </button>
-      {listOpen && (
-        <>
-          <LanguageSelect
-            value={session.current.language}
-            lastCodeLanguage={session.lastCodeLanguage}
-            onChange={changeLanguage}
-          />
-          <TextList
-            texts={textsIn(allTexts, session.current.language)}
-            language={session.current.language}
-            onSelect={begin}
-            onRandom={beginRandom}
-          />
-        </>
-      )}
-      <Practice
-        key={session.current.key}
-        source={session.current.source}
-        textId={session.current.textId}
+    <>
+      <TopBar
+        title={session.current.title}
         language={session.current.language}
-        sessionTypoPairs={sessionTypoPairs}
-        onEnd={(result) =>
-          setSession((previous) => ({ ...previous, results: [...previous.results, result] }))
-        }
-        onNext={beginRandom}
-        onStart={markPlayed}
+        listOpen={listOpen}
+        onToggleList={() => setListOpen((open) => !open)}
       />
-    </main>
+      <main>
+        {listOpen && (
+          <>
+            <LanguageSelect
+              value={session.current.language}
+              lastCodeLanguage={session.lastCodeLanguage}
+              onChange={changeLanguage}
+            />
+            <TextList
+              texts={textsIn(allTexts, session.current.language)}
+              language={session.current.language}
+              onSelect={begin}
+              onRandom={beginRandom}
+            />
+          </>
+        )}
+        <Practice
+          key={session.current.key}
+          source={session.current.source}
+          textId={session.current.textId}
+          language={session.current.language}
+          sessionTypoPairs={sessionTypoPairs}
+          onEnd={(result) =>
+            setSession((previous) => ({ ...previous, results: [...previous.results, result] }))
+          }
+          onNext={beginRandom}
+          onStart={markPlayed}
+        />
+      </main>
+    </>
   )
 }

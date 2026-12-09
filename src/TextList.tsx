@@ -1,5 +1,6 @@
 import type { BuiltinText } from './builtin-texts'
 import { isCodeLanguage, languageNames, type Language } from './language'
+import './TextList.css'
 
 /** 제목과 작가 뒤에 오는 열. [머리글, 글에서 얻는 값]이다. */
 type Columns = readonly (readonly [string, (text: BuiltinText) => string | number])[]

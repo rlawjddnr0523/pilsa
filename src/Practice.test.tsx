@@ -39,7 +39,7 @@ function setup() {
 }
 
 const metric = (name: string) => {
-  const metrics = screen.getByRole('region', { name: '실시간 지표' })
+  const metrics = screen.getByRole('region', { name: '상태 막대' })
   const terms = within(metrics).getAllByRole('term')
   const index = terms.findIndex((term) => term.textContent === name)
   return within(metrics).getAllByRole('definition')[index]!.textContent
@@ -65,6 +65,19 @@ test('치는 동안 누적 평균 타수, 정확도, 경과 시간을 보여 준
   expect(metric('타수')).toBe('60') // 3타 ÷ 3초(0.05분)
   expect(metric('정확도')).toBe('50%')
   expect(metric('시간')).toBe('0:03')
+})
+
+test('상태 막대에 타수, 정확도, 시간과 Esc 일시정지 안내가 있다', () => {
+  setup()
+
+  const statusBar = within(screen.getByRole('region', { name: '상태 막대' }))
+  expect(statusBar.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    '타수',
+    '정확도',
+    '시간',
+  ])
+  expect(statusBar.getByText('Esc')).toBeDefined()
+  expect(statusBar.getByText('일시정지')).toBeDefined()
 })
 
 test('첫 입력 전에는 시간이 흐르지 않는다', () => {

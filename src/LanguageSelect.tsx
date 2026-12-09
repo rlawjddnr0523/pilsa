@@ -6,6 +6,7 @@ import {
   type CodeLanguage,
   type Language,
 } from './language'
+import './LanguageSelect.css'
 
 /** 언어 선택에서 코드 언어를 묶은 항목의 값 */
 const CODE = 'code'

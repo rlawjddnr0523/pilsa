@@ -1,0 +1,46 @@
+/* 지금의 글 목록. 위쪽 막대의 글 목록 버튼으로 열고 닫으며, 연습 판 위에 놓인다. */
+.text-list {
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.text-list table {
+  width: 100%;
+  margin-top: 0.75rem;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.text-list th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.text-list th,
+.text-list td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+/* 누르는 곳은 44px 이상이다. */
+.text-list button {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.text-list td button {
+  border-color: transparent;
+  background: none;
+  text-align: left;
+}
+
+.text-list button:hover {
+  border-color: var(--muted);
+}

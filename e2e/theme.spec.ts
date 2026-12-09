@@ -19,6 +19,9 @@ const style = (locator: Locator, property: string) =>
 const bodyBackground = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 
+/** 원문이 놓인 판의 바탕 */
+const sheetBackground = (page: Page) => style(page.locator('.sheet'), 'background-color')
+
 function luminance(rgb: string): number {
   const [r, g, b] = rgb.match(/\d+/g)!.map(Number)
   return (0.2126 * r! + 0.7152 * g! + 0.0722 * b!) / 255
@@ -87,11 +90,11 @@ for (const scheme of ['dark', 'light'] as const) {
     const pending = await style(chars.nth(5), 'color')
 
     expect(new Set([correct, incorrect, pending]).size).toBe(3)
-    const background = await bodyBackground(page)
+    const background = await sheetBackground(page)
     for (const text of [correct, incorrect, pending, composingIncorrect, composingNeutral]) {
-      expect(contrast(text, background)).toBeGreaterThanOrEqual(3)
+      expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5)
     }
-    expect(incorrectBackground).not.toBe(await bodyBackground(page))
+    expect(incorrectBackground).not.toBe(background)
     expect(composingIncorrect).not.toBe(composingNeutral)
     expect(composingIncorrect).toBe(incorrect)
   })

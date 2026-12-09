@@ -1,0 +1,75 @@
+/* 위쪽 막대. 왼쪽 묶음, 가운데 지금 글, 오른쪽 묶음의 세 칸이다. 가운데는 화면 가운데에 놓인다. */
+.top-bar {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 1rem;
+  min-height: 56px;
+  padding: 0 0.75rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.top-bar-start {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.top-bar-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+/* 누르는 곳은 44px 이상이다. */
+.top-bar-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 0.875rem;
+}
+
+.top-bar-button:hover,
+.top-bar-button[aria-expanded='true'] {
+  border-color: var(--muted);
+}
+
+.top-bar-icon {
+  flex: none;
+}
+
+.top-bar-current {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.top-bar-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar-language {
+  flex: none;
+  padding: 0.05rem 0.5rem;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--background);
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.top-bar-end {
+  display: flex;
+  justify-content: flex-end;
+}
