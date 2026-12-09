@@ -200,10 +200,12 @@ for (const theme of ['light', 'dark'] as const) {
     await page.locator('.source').click()
     const cdp = await page.context().newCDPSession(page)
 
-    await cdp.send('Input.imeSetComposition', { text: 'ㅑ', selectionStart: 1, selectionEnd: 1 })
+    // Caps Lock 상태는 keydown으로 알게 되고 그다음 입력에 실려 판에 전해진다. 그래서 keydown을 먼저 보내고,
+    // 이어 한글 조합(첫 입력의 한/영 불일치)을 보내면 두 안내가 함께 뜬다.
     await page.getByLabel('연습 입력').evaluate((input) =>
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', modifierCapsLock: true, bubbles: true })),
     )
+    await cdp.send('Input.imeSetComposition', { text: 'ㅑ', selectionStart: 1, selectionEnd: 1 })
 
     const notices = page.locator('.input-notices > *')
     await expect(notices).toHaveCount(2)
