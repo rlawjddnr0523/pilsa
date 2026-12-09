@@ -195,6 +195,11 @@ _Avoid_: 사이드바, 메뉴, 글 목록 창
 _Code_: StatusBar
 _Avoid_: 지표 줄, 하단 바
 
+**키 안내**:
+키보드 화면에서 단축키를 키캡 모양으로 알려 주는 짧은 글. 상태 막대의 Esc 일시정지, Esc 메뉴 아래, 결과 아래, 글 목록 서랍 아래에 있다. 손가락 화면에서는 숨긴다.
+_Code_: `kbd`(키캡), `.status-bar-key`, `.pause-menu-guide`, ResultGuide(`.result-guide`), `.text-drawer-guide`
+_Avoid_: 단축키 힌트, 도움말
+
 **손가락 화면 버튼**:
 주 입력이 손가락인 화면에서 키 안내 대신 보이는 버튼. 일시정지, 처음부터 다시, 다음 글처럼 단축키와 같은 동작을 한다.
 _Code_: TouchActions
