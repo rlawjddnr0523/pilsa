@@ -1,7 +1,8 @@
 import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { toJamo, toSyllable } from '../src/hangul'
 import { builtinTexts } from '../src/builtin-texts'
-import { practiceText, startWithPracticeText } from './practice-text'
+import { practiceText, startWithPracticeText, startWithText } from './practice-text'
+import { themeColor } from './theme-value'
 
 function setComposition(cdp: CDPSession, text: string) {
   return cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
@@ -60,7 +61,7 @@ test('내장 글을 목록에서 골라 한글 입력기로 끝까지 치면 타
 
   // 화면에는 3줄만 그려지므로 맞은 글자 수 대신 결과의 정확도로 끝까지 맞게 쳤는지 본다.
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
-  const result = page.getByRole('region', { name: '결과' })
+  const result = page.getByRole('dialog', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result.getByRole('definition').nth(1)).toHaveText('100%')
 })
@@ -74,7 +75,7 @@ test('오타는 틀림으로 표시되고 커서는 다음 글자로 넘어간�
   await expect(chars.nth(0)).toHaveAttribute('data-state', 'correct')
   await expect(chars.nth(1)).toHaveAttribute('data-state', 'incorrect')
   await expect(chars.nth(2)).toHaveAttribute('data-cursor')
-  await expect(page.getByRole('region', { name: '결과' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '결과' })).toHaveCount(0)
 })
 
 test('틀린 글자 위에 실제로 친 글자가 보이고, Backspace로 지워 다시 칠 수 있다', async ({ page }) => {
@@ -106,7 +107,8 @@ test('조합 중 글자는 원문 자리에 밑줄로 그려지고, 확정되면
 
   await setComposition(cdp, '조') // ㅜ 대신 ㅗ를 쳤다
   await expect(target).toHaveAttribute('data-composing', 'incorrect')
-  await expect(target).toHaveCSS('text-decoration-color', 'rgb(211, 47, 47)') // 빨간 밑줄
+  // 틀림 색 밑줄
+  await expect(target).toHaveCSS('text-decoration-color', await themeColor(page, '--incorrect'))
 
   await setComposition(cdp, 'ㅈ') // 조합 중에 Backspace로 고친다
   await setComposition(cdp, '주')
@@ -146,7 +148,7 @@ test('한글 글의 첫 입력이 영어면 한/영 전환 안내를 띄우고 �
   const cdp = await startTyping(page)
   const guide = page.getByText('한/영 전환을 확인하세요')
   const first = page.locator('.char').first() // 원문 '죽는'의 '죽'
-  const metrics = page.getByRole('region', { name: '실시간 지표' })
+  const metrics = page.getByRole('region', { name: '상태 막대' })
 
   await page.keyboard.type('w') // 영어 상태에서 ㅈ 자리를 쳤다
 
@@ -174,7 +176,11 @@ test.describe('줄 나눔과 3줄 표시', () => {
   })
 
   test('커서가 셋째 줄로 넘어가면 한 줄씩 올라가 커서 줄이 둘째 줄에 온다', async ({ page }) => {
-    const cdp = await startTyping(page)
+    // 좁은 화면(640px 이하)은 글자가 작아 practiceText 하나가 3줄에 다 들어가므로, 더 긴 글로 친다.
+    await startWithText(page, `${practiceText} ${practiceText}`)
+    await page.locator('.source').click()
+    await expect(page.getByLabel('연습 입력')).toBeFocused()
+    const cdp = await page.context().newCDPSession(page)
     const lines = page.locator('.line')
     const firstLineBefore = (await lines.first().textContent())!
 
@@ -199,7 +205,7 @@ test.describe('줄 나눔과 3줄 표시', () => {
 
     await cdp.send('Input.insertText', { text: practiceText })
 
-    await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
     await expect(page.locator('.line')).toHaveCount(3)
   })
 })
@@ -214,7 +220,7 @@ test('조합 중에 Esc로 메뉴를 연 뒤 그만두기를 누르면, 조합 �
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '그만두기' }).click()
 
-  await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
   await expect(page.locator('.char').nth(1)).toHaveAttribute('data-state', 'incorrect')
 })
 

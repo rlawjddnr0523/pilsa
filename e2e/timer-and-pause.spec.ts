@@ -13,9 +13,9 @@ async function startTyping(page: Page) {
   await expect(first).toHaveAttribute('data-state', 'correct')
 }
 
-const metrics = (page: Page) => page.getByRole('region', { name: '실시간 지표' })
+const metrics = (page: Page) => page.getByRole('region', { name: '상태 막대' })
 
-test('페이지를 열면 숨긴 입력란에 포커스되고, 실시간 지표가 보인다', async ({ page }) => {
+test('페이지를 열면 숨긴 입력란에 포커스되고, 상태 막대에 지표가 보인다', async ({ page }) => {
   await page.goto('/')
 
   await expect(page.getByLabel('연습 입력')).toBeFocused()
@@ -44,7 +44,7 @@ test('Esc는 일시정지 메뉴를 열고, 이어 하기로 돌아온다', asyn
   await page.keyboard.press('Escape')
 
   const menu = page.getByRole('group', { name: '일시정지 메뉴' })
-  await expect(menu.getByRole('button')).toHaveText(['이어 하기', '처음부터 다시', '그만두기'])
+  await expect(menu.getByRole('button')).toHaveText(['이어 하기', '처음부터 다시', '글 목록', '그만두기'])
   await expect(page.getByText(guideText)).toBeVisible()
 
   await menu.getByRole('button', { name: '이어 하기' }).click()

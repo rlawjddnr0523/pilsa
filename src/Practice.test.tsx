@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { flushSync } from 'react-dom'
-import { afterEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import type { AttemptResult } from './attempt'
 import type { Clock } from './clock'
 import { Practice } from './Practice'
@@ -39,7 +39,7 @@ function setup() {
 }
 
 const metric = (name: string) => {
-  const metrics = screen.getByRole('region', { name: '실시간 지표' })
+  const metrics = screen.getByRole('region', { name: '상태 막대' })
   const terms = within(metrics).getAllByRole('term')
   const index = terms.findIndex((term) => term.textContent === name)
   return within(metrics).getAllByRole('definition')[index]!.textContent
@@ -65,6 +65,19 @@ test('치는 동안 누적 평균 타수, 정확도, 경과 시간을 보여 준
   expect(metric('타수')).toBe('60') // 3타 ÷ 3초(0.05분)
   expect(metric('정확도')).toBe('50%')
   expect(metric('시간')).toBe('0:03')
+})
+
+test('상태 막대에 타수, 정확도, 시간과 Esc 일시정지 안내가 있다', () => {
+  setup()
+
+  const statusBar = within(screen.getByRole('region', { name: '상태 막대' }))
+  expect(statusBar.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    '타수',
+    '정확도',
+    '시간',
+  ])
+  expect(statusBar.getByText('Esc')).toBeDefined()
+  expect(statusBar.getByText('일시정지')).toBeDefined()
 })
 
 test('첫 입력 전에는 시간이 흐르지 않는다', () => {
@@ -158,7 +171,7 @@ test('메뉴의 그만두기는 거기까지 친 결과를 보여 준다', () =>
 
   expect(menu()).toBeNull()
   expect(guide()).toBeNull()
-  expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+  expect(screen.getByRole('dialog', { name: '결과' })).toBeDefined()
 })
 
 test('포커스를 잃으면 일시정지되고, 클릭하면 포커스가 돌아오며 이어 한다', () => {
@@ -236,7 +249,7 @@ test('글 중간 한/영 불일치는 오타로 세고 안내를 띄운다', () 
   expect(metric('정확도')).toBe('50%')
 })
 
-const resultRegion = () => screen.queryByRole('region', { name: '결과' })
+const resultRegion = () => screen.queryByRole('dialog', { name: '결과' })
 
 /** 결과 화면에서 이름이 name인 값 */
 const resultValue = (name: string) => {
@@ -273,6 +286,16 @@ test('한국어 결과 화면에는 WPM이 없다', () => {
   type('지')
 
   expect(within(resultRegion()!).queryByText(/WPM/)).toBeNull()
+})
+
+test('한국어 결과 화면의 타수도 크게 보인다', () => {
+  const { type, advance } = setup()
+
+  type('죽는 날까')
+  advance(2_000)
+  type('지')
+
+  expect(resultRegion()!.querySelector('.keystrokes')!.textContent).toBe('420')
 })
 
 test('그만두면 부분 결과임을 표시한다', () => {
@@ -602,7 +625,7 @@ describe('영어 글', () => {
     expect(resultValue('시간')).toBe('0:03')
   })
 
-  test('치는 동안의 실시간 지표에는 WPM이 없다', () => {
+  test('치는 동안의 상태 막대에는 WPM이 없다', () => {
     const { type, advance } = setupEnglish()
 
     type('H')
@@ -1110,4 +1133,118 @@ test('한국어 글에는 줄 번호가 없다', () => {
   setup()
 
   expect(document.querySelector('[data-line-number]')).toBeNull()
+})
+
+describe('진행 막대', () => {
+  const bar = () => screen.getByRole('progressbar', { name: '진행' })
+  const progressText = () =>
+    screen.getByRole('region', { name: '상태 막대' }).querySelector('.status-bar-progress-value')
+      ?.textContent
+
+  test('커서 앞 글자 비율을 정수 %로 보이고 접근성 값도 같다', () => {
+    const { type } = setup()
+
+    expect(bar().getAttribute('aria-valuemin')).toBe('0')
+    expect(bar().getAttribute('aria-valuemax')).toBe('100')
+    expect(bar().getAttribute('aria-valuenow')).toBe('0')
+    expect(progressText()).toBe('0%')
+
+    type('죽') // 6글자 중 1글자
+    expect(bar().getAttribute('aria-valuenow')).toBe('16')
+    expect(progressText()).toBe('16%')
+    expect(within(screen.getByRole('region', { name: '상태 막대' })).getByText('진행')).toBeDefined()
+  })
+
+  test('틀리게 쳐도 커서 위치만 본다', () => {
+    const { type } = setup()
+
+    type('죽')
+    type('을')
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('33')
+  })
+
+  test('다 치면 결과 화면에서도 100%로 남는다', () => {
+    const { type } = setup()
+
+    type('죽는 날까지')
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('100')
+    expect(progressText()).toBe('100%')
+  })
+
+  test('그만두면 그만둔 자리에 남는다', () => {
+    const { type, input } = setup()
+
+    type('죽는')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /그만두기/ }))
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('33')
+  })
+})
+
+describe('치는 줄만 크게', () => {
+  // jsdom은 글자 너비를 재지 못하므로, 글자 하나를 10px 폭으로 보이게 하고 원문 폭을 80px로 둔다.
+  beforeEach(() => {
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(80)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      width: 10,
+    } as DOMRect)
+  })
+  afterEach(() => vi.restoreAllMocks())
+
+  const WORDS = 'aaaa bbbb cccc dddd eeee ffff'
+  const lineEls = () => Array.from(document.querySelectorAll('.line'))
+  const currentLines = () =>
+    lineEls().flatMap((el, i) => (el.hasAttribute('data-current') ? [i] : []))
+
+  function setupWords(language: 'en' | 'ko' | 'c' = 'en', source = WORDS) {
+    const { clock } = manualClock()
+    render(<Practice source={source} language={language} clock={clock} />)
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+    return (text: string) =>
+      fireEvent.input(input, { target: { value: text }, data: text, inputType: 'insertText' })
+  }
+
+  test('커서가 있는 줄에만 현재 줄 표시가 붙는다', () => {
+    setupWords()
+
+    expect(lineEls().length).toBeGreaterThan(1)
+    expect(currentLines()).toEqual([0])
+  })
+
+  test('커서가 다음 줄로 넘어가면 현재 줄 표시가 따라가고 줄 나눔은 그대로다', () => {
+    const type = setupWords()
+    const before = lineEls().map((el) => el.textContent)
+
+    type('aaaa ')
+
+    expect(currentLines()).toEqual([1])
+    expect(lineEls().map((el) => el.textContent)).toEqual(before)
+  })
+
+  test('다 치면 마지막 줄이 현재 줄이다', () => {
+    const type = setupWords()
+
+    type(WORDS)
+
+    expect(currentLines()).toEqual([lineEls().length - 1])
+  })
+
+  test('한국어 글도 커서 줄에만 현재 줄 표시가 붙고 따라간다', () => {
+    const type = setupWords('ko', '가가가가 나나나나 다다다다 라라라라 마마마마 바바바바')
+
+    expect(currentLines()).toEqual([0])
+
+    type('가가가가 ')
+
+    expect(currentLines()).toEqual([1])
+  })
+
+  test('코드 글에는 현재 줄 표시가 없다', () => {
+    setupWords('c', 'int a;\nint b;')
+
+    expect(currentLines()).toEqual([])
+  })
 })

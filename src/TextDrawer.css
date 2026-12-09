@@ -1,0 +1,110 @@
+/*
+ * 글 목록 서랍. 화면 전체를 덮는 층 안에 덮개와 오른쪽 서랍 칸이 있다.
+ * 층은 배치 흐름 밖에 있어 연습 글을 밀지 않는다. 그림자 없이 왼쪽 테두리로 뒤와 나뉜다.
+ */
+.text-drawer-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  width: auto;
+  max-width: none;
+  height: auto;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+}
+
+/* 서랍 바깥. 누르면 서랍이 닫힌다. 뒤의 위쪽 막대와 글 틀이 조금 흐려 보인다. */
+.text-drawer-backdrop {
+  position: absolute;
+  inset: 0;
+  background: color-mix(in srgb, var(--background) 55%, transparent);
+}
+
+.text-drawer {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  width: min(26rem, 92vw);
+  border-left: 1px solid var(--line);
+  background: var(--surface);
+  animation: text-drawer-in 160ms ease-out;
+}
+
+.text-drawer:focus {
+  outline: none;
+}
+
+@keyframes text-drawer-in {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+/* 움직임 줄이기를 켜면 서랍은 움직이지 않고 바로 나타난다. 닫힐 때는 원래 바로 사라진다. */
+@media (prefers-reduced-motion: reduce) {
+  .text-drawer {
+    animation: none;
+  }
+}
+
+.text-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 56px;
+  padding: 0 0.5rem 0 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.text-drawer-header h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+/* 누르는 곳은 44px 이상이다. */
+.text-drawer-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+}
+
+.text-drawer-close:hover {
+  border-color: var(--line);
+  color: var(--text);
+}
+
+.text-drawer-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 1rem 1.5rem;
+  /* ↑↓로 초점을 옮기면 그 카드가 보이게 스크롤된다. 위에 붙은 언어 탭 줄에 가리지 않도록 그만큼 띄운다. */
+  scroll-padding-top: 3.5rem;
+  scroll-padding-bottom: 0.75rem;
+}
+
+/* 서랍 아래쪽의 키 안내. Esc 메뉴 아래 안내(.pause-menu-guide)와 같은 색과 크기다. */
+.text-drawer-guide {
+  margin: 0;
+  padding: 0.6rem 1rem;
+  border-top: 1px solid var(--line);
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.text-drawer-guide kbd + kbd {
+  margin-left: 0.2em;
+}

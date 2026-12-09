@@ -1,0 +1,16 @@
+/* 테마 스위치. 위쪽 막대의 글 목록 버튼과 같은 모양의 아이콘 단추다. 누르는 곳은 44px 이상이다. */
+.theme-switch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--background);
+}
+
+.theme-switch:hover {
+  border-color: var(--muted);
+}

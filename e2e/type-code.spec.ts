@@ -16,7 +16,7 @@ async function startCode(page: Page, source: string = code) {
   await expect(page.getByLabel('연습 입력')).toBeFocused()
 }
 
-const result = (page: Page) => page.getByRole('region', { name: '결과' })
+const result = (page: Page) => page.getByRole('dialog', { name: '결과' })
 
 test('코드 원문이 줄 모양과 들여쓰기 그대로 보인다', async ({ page }) => {
   await startCode(page)
@@ -72,7 +72,7 @@ test('판을 끝낸 Enter는 다음 글로 넘어가지 않는다', async ({ pag
   await expect(page.locator('.line')).toHaveText(['ab↵'])
 })
 
-test('언어 선택에서 코드를 고르면 C 내장 글로 시작하고, Java로 바꾸고 결과에서 Enter로 다음 Java 글을 친다', async ({
+test('언어 탭에서 코드를 고르면 C 내장 글로 시작하고, Java로 바꾸고 결과에서 Enter로 다음 Java 글을 친다', async ({
   page,
 }) => {
   // 글은 무작위로 고른다. 난수를 고정해 안 친 글의 첫 편이 나오게 한다.
@@ -81,20 +81,24 @@ test('언어 선택에서 코드를 고르면 C 내장 글로 시작하고, Java
   })
   await page.goto('/')
   await page.getByRole('button', { name: '글 목록' }).click()
-  await page.getByRole('radio', { name: '코드' }).check()
+  const drawer = page.getByRole('dialog', { name: '글 목록' })
+  await drawer.getByRole('tab', { name: '코드' }).click()
 
-  const list = page.getByRole('region', { name: '글 목록' })
-  const codeChoice = page.getByRole('radiogroup', { name: '코드 언어' })
+  const codeChoice = drawer.getByRole('radiogroup', { name: '코드 언어' })
   await expect(codeChoice.getByRole('radio', { name: 'C', exact: true })).toBeChecked()
-  await expect(list.getByRole('columnheader')).toHaveText(['제목', '작가', '줄 수'])
+  // 코드 글 카드는 길이를 줄 수로 보여준다.
+  const lineCount = `${builtinCTexts[0]!.source.split('\n').length}줄`
+  await expect(drawer.getByRole('listitem').first()).toContainText(lineCount)
   const firstLine = (source: string) => `${source.split('\n')[0]}↵`
   await expect(page.locator('.line').first()).toHaveText(firstLine(builtinCTexts[0]!.source))
 
   await codeChoice.getByRole('radio', { name: 'Java' }).check()
 
   await expect(page.locator('.line').first()).toHaveText(firstLine(builtinJavaTexts[0]!.source))
-  await expect(list).toBeVisible()
-  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await page.locator('.source').click()
 
   await page.keyboard.type(builtinJavaTexts[0]!.source[0]!)
   await page.keyboard.press('Escape')

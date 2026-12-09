@@ -1,0 +1,350 @@
+/* 연습 화면. 원문은 글 틀(.sheet) 안에 있고, 글 틀 아래쪽에 상태 막대가 붙는다. */
+.practice {
+  position: relative;
+}
+
+/* 글 틀. 그림자, 그라데이션, 장식 그림 없이 테두리와 면 색으로만 나눈다. */
+.sheet {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+/* 진행 막대. 글 틀과 상태 막대 사이의 얇은 막대. 채움은 강조색, 빈 곳은 나눔선 색이다. */
+.progress-bar {
+  height: 4px;
+  background: var(--line);
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* 글 틀의 안쪽 여백. 원문 폭을 재는 .source에는 여백을 두지 않아 잰 폭이 곧 글이 들어가는 폭이다. */
+.sheet-body {
+  padding: 1.5rem 2rem 0.75rem;
+}
+
+.sheet-body:has(.source[data-code]) {
+  padding: 1.25rem 1rem 0.75rem;
+}
+
+.source {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+  /* 길이로 두어 줄이 물려받게 한다. 줄 글자 크기가 바뀌어도(.line의 전환 중에도) 줄 상자 높이는 2.4em 그대로다. */
+  line-height: 2.4em;
+  white-space: pre;
+  cursor: text;
+  /* 항상 3줄 높이를 차지해 줄이 올라가도 화면이 흔들리지 않는다. */
+  min-height: calc(3 * 2.4em);
+}
+
+.line {
+  margin: 0;
+}
+
+/*
+ * 한국어와 영어 글은 커서가 있는 줄(data-current)만 원래 크기이고, 다 친 줄과 칠 줄은 85% 크기로 그린다.
+ * 색은 바꾸지 않는다: 다 친 줄은 친 글자 색 그대로이고, 칠 줄은 이미 흐린 안 친 글자 색이라 크기만 줄인다.
+ * 줄 나눔은 원래 크기(.probe)로 재므로, 작은 줄은 더 좁아질 뿐 다시 나뉘지 않는다.
+ * 줄 상자 높이는 .source의 line-height(길이 2.4em)를 물려받아 같다. 그래서 커서가 줄을 넘어가거나 크기가 바뀌는 중에도 위아래가 흔들리지 않는다.
+ * 틀린 글자 위의 작은 글씨(.typed)는 줄 크기를 따른다.
+ */
+.source:not([data-code]) .line {
+  transition: font-size 0.15s ease;
+}
+
+.source:not([data-code]) .line:not([data-current]) {
+  font-size: 0.85em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source:not([data-code]) .line {
+    transition: none;
+  }
+}
+
+/* 코드 글은 편집기 모양이다. 원문의 줄 모양을 그대로 두고, 좁은 창에서는 긴 줄을 보기에만 접는다. */
+.source[data-code] {
+  font-size: 18px;
+  line-height: 1.8;
+  min-height: 0;
+  tab-size: 4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* 줄 번호 자리를 왼쪽에 비운다. 빈 줄도 한 줄 높이를 차지한다. */
+.source[data-code] .line {
+  position: relative;
+  min-height: 1.8em;
+  padding-left: 5ch;
+}
+
+/* 줄 번호는 원문의 줄마다 첫 화면 줄에 한 번만 붙는다. */
+.source[data-code] .line::before {
+  content: attr(data-line-number);
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3ch;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+}
+
+.probe {
+  position: absolute;
+  visibility: hidden;
+  white-space: pre;
+  font-family: var(--font-mono);
+  font-size: 1.5rem;
+}
+
+.char {
+  position: relative;
+}
+
+.char[data-state='pending'] {
+  color: var(--pending);
+}
+
+.char[data-state='correct'] {
+  color: var(--text);
+}
+
+.char[data-state='incorrect'] {
+  color: var(--incorrect);
+  background: var(--incorrect-background);
+}
+
+/* 코드 글의 자동 입력 기호. 점선 테두리로 구별한다. 건너뛰면 치지 않은 글자처럼 흐린 채로 남는다. */
+.char[data-auto-closer] {
+  outline: 1px dashed var(--pending);
+  outline-offset: -2px;
+}
+
+.char[data-state='skipped'] {
+  color: var(--pending);
+}
+
+/*
+ * 코드 글의 문법 색. 맞게 친 글자는 진한 문법 색, 안 친 글자와 건너뛴 글자는 배경을 섞은 흐린 문법 색이다.
+ * 틀린 글자는 문법 색 없이 위의 틀림 색을 쓴다.
+ */
+.char[data-syntax='keyword'] {
+  --syntax: var(--syntax-keyword);
+}
+
+.char[data-syntax='type'] {
+  --syntax: var(--syntax-type);
+}
+
+.char[data-syntax='function'] {
+  --syntax: var(--syntax-function);
+}
+
+.char[data-syntax='number'] {
+  --syntax: var(--syntax-number);
+}
+
+.char[data-syntax='string'] {
+  --syntax: var(--syntax-string);
+}
+
+.char[data-syntax='comment'] {
+  --syntax: var(--syntax-comment);
+}
+
+.char[data-syntax='preprocessor'] {
+  --syntax: var(--syntax-preprocessor);
+}
+
+.char[data-syntax][data-state='correct'] {
+  color: var(--syntax);
+}
+
+.char[data-syntax][data-state='pending'],
+.char[data-syntax][data-state='skipped'] {
+  color: color-mix(in srgb, var(--syntax) var(--syntax-pending-strength), var(--surface));
+}
+
+/* 틀린 글자 위에 작게 그리는 실제로 친 글자. 줄 간격(한국어와 영어 2.4배, 코드 1.8배)이 이 자리를 담는다. */
+.typed {
+  position: absolute;
+  bottom: 85%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 0.55em;
+  line-height: 1;
+  color: var(--incorrect);
+  white-space: pre;
+  pointer-events: none;
+}
+
+/* 줄 간격이 좁은 코드 글은 조금 내려, 실제로 친 글자가 제 줄 높이를 벗어나 윗줄에 겹치지 않게 한다. */
+.source[data-code] .typed {
+  bottom: 80%;
+}
+
+/* 조합 중 글자. 아직 목표 글자로 이어질 수 있으면 중립, 이미 어긋났으면 빨간 밑줄이다. */
+.char[data-composing] {
+  color: var(--text);
+  text-decoration: underline 2px;
+  text-underline-offset: 0.25em;
+}
+
+.char[data-composing='incorrect'] {
+  text-decoration-color: var(--incorrect);
+}
+
+.char[data-cursor] {
+  box-shadow: inset 2px 0 0 var(--cursor);
+}
+
+/* 화면에서 보이지 않지만 포커스와 OS 입력기 조합은 받는다. */
+.hidden-input {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 일시정지 중에는 원문을 흐리게 하고 그 위에 안내와 메뉴를 띄운다. */
+.practice[data-paused] .source {
+  opacity: 0.3;
+  filter: blur(2px);
+}
+
+.pause {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  /* 안내는 클릭을 가로막지 않는다. 원문을 눌러도 이어 할 수 있다. */
+  pointer-events: none;
+}
+
+/* 계속 안내는 테두리 없는 글자다. 흐린 원문 위에 놓이므로 글자 색은 가장 진한 화면 글자색이다. */
+.pause-guide {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.pause-menu {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: auto;
+}
+
+/* 메뉴 단추. 위쪽 막대의 글 목록 단추, 테마 스위치와 같은 식구다: 얇은 테두리, 둥근 모서리, 면 색. */
+.pause-menu button {
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.pause-menu button:hover {
+  border-color: var(--muted);
+}
+
+/* 키보드로 고른 항목. 초점은 숨긴 입력란에 있으므로 초점 테두리와 같은 2px 강조색 테두리에 옅은 강조색 면을 더해 보인다. */
+.pause-menu [aria-current='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  font-weight: 600;
+  outline: 2px solid var(--accent);
+  outline-offset: -1px;
+}
+
+/* 메뉴 조작 안내. 결과 아래 키 안내와 같은 색과 크기다. */
+.pause-menu-guide {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.pause-menu-guide kbd + kbd {
+  margin-left: 0.2em;
+}
+
+/* 입력 안내(한/영 불일치, Caps Lock). 글 틀 아래에 띄워 원문 자리가 흔들리지 않게 한다. 둘이 함께 뜨면 나란히 놓는다. */
+.input-notices {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  margin-top: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+}
+
+/* 틀림 색 테두리의 작은 표지. 글자 색도 틀림 색이라 색 값은 테마에서만 온다. */
+.input-notices > * {
+  padding: 0.15rem 0.7rem;
+  border: 1px solid var(--incorrect);
+  border-radius: 8px;
+  /* 안내는 글 틀 아래 바탕 위에 뜨지만, 대비는 글 틀 면(--surface) 위에 옅은 틀림 색을 얹은 값으로 맞춘다. 밝은 테마에서 4.5:1 이상이다. */
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--incorrect-background), var(--incorrect-background));
+  color: var(--incorrect);
+}
+
+/*
+ * 좁은 화면: 여백과 연습 글 크기를 줄인다. 글자 너비를 재는 .probe도 같은 크기여야 줄 나눔이 맞는다.
+ * 글 틀 안쪽은 넘치면 글 틀 안에서만 옆으로 밀리게 해 페이지 전체가 밀리지 않게 한다.
+ */
+@media (max-width: 640px) {
+  .sheet-body {
+    padding: 1rem 1rem 0.5rem;
+    overflow-x: auto;
+  }
+
+  .sheet-body:has(.source[data-code]) {
+    padding: 1rem 0.75rem 0.5rem;
+  }
+
+  .source,
+  .probe {
+    font-size: 1.125rem;
+  }
+
+  .source[data-code] {
+    font-size: 15px;
+  }
+
+  /* 일시정지 메뉴(단추 줄과 안내)가 글 틀 안에 들어가도록 단추를 좁히고, 짧은 글에서도 최소 높이를 둔다. */
+  .pause {
+    gap: 0.5rem;
+  }
+
+  .pause-menu {
+    gap: 0.375rem;
+  }
+
+  .pause-menu button {
+    padding: 0 0.5rem;
+    font-size: 0.875rem;
+  }
+
+  .practice[data-paused] .sheet-body {
+    min-height: 9rem;
+  }
+}

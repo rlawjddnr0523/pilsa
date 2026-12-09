@@ -12,7 +12,7 @@ async function startCode(page: Page) {
   await expect(page.getByLabel('연습 입력')).toBeFocused()
 }
 
-const result = (page: Page) => page.getByRole('region', { name: '결과' })
+const result = (page: Page) => page.getByRole('dialog', { name: '결과' })
 const menu = (page: Page) => page.getByRole('group', { name: '일시정지 메뉴' })
 
 test('치는 중의 Tab은 포커스를 옮기지 않고, 이어 누른 Enter는 판 입력이다', async ({ page }) => {
