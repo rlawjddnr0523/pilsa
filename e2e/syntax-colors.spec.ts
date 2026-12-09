@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startWithText } from './practice-text'
+import { themeColor } from './theme-value'
 
 /** 키워드(int, return), 문자열, 숫자, 주석이 모두 들어 있는 원문. 파일 하나로 C와 Java 분석기가 모두 읽는다. */
 const code = 'return f("a", 7); // z'
@@ -75,8 +76,11 @@ test('틀린 글자는 문법 색이 아니라 틀림 색과 빨간 배경이다
 
   await page.keyboard.type('xx') // 키워드 두 글자를 틀린다
 
-  await expect(chars.nth(0)).toHaveCSS('color', 'rgb(255, 123, 114)')
-  await expect(chars.nth(0)).toHaveCSS('background-color', 'rgba(255, 123, 114, 0.16)')
+  await expect(chars.nth(0)).toHaveCSS('color', await themeColor(page, '--incorrect'))
+  await expect(chars.nth(0)).toHaveCSS(
+    'background-color',
+    await themeColor(page, '--incorrect-background'),
+  )
 })
 
 test('한국어와 영어 글에는 문법 색이 없다', async ({ page }) => {
@@ -84,7 +88,10 @@ test('한국어와 영어 글에는 문법 색이 없다', async ({ page }) => {
   for (const language of ['ko', 'en']) {
     await startWithText(page, code, language)
 
-    await expect(page.locator('.char').first()).toHaveCSS('color', 'rgb(135, 146, 171)')
+    await expect(page.locator('.char').first()).toHaveCSS(
+      'color',
+      await themeColor(page, '--pending'),
+    )
     await expect(page.locator('.char[data-syntax]')).toHaveCount(0)
   }
 })

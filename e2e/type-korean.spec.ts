@@ -2,6 +2,7 @@ import { expect, test, type CDPSession, type Page } from '@playwright/test'
 import { toJamo, toSyllable } from '../src/hangul'
 import { builtinTexts } from '../src/builtin-texts'
 import { practiceText, startWithPracticeText } from './practice-text'
+import { themeColor } from './theme-value'
 
 function setComposition(cdp: CDPSession, text: string) {
   return cdp.send('Input.imeSetComposition', { text, selectionStart: 1, selectionEnd: 1 })
@@ -106,7 +107,8 @@ test('조합 중 글자는 원문 자리에 밑줄로 그려지고, 확정되면
 
   await setComposition(cdp, '조') // ㅜ 대신 ㅗ를 쳤다
   await expect(target).toHaveAttribute('data-composing', 'incorrect')
-  await expect(target).toHaveCSS('text-decoration-color', 'rgb(211, 47, 47)') // 빨간 밑줄
+  // 틀림 색 밑줄
+  await expect(target).toHaveCSS('text-decoration-color', await themeColor(page, '--incorrect'))
 
   await setComposition(cdp, 'ㅈ') // 조합 중에 Backspace로 고친다
   await setComposition(cdp, '주')
@@ -146,7 +148,7 @@ test('한글 글의 첫 입력이 영어면 한/영 전환 안내를 띄우고 �
   const cdp = await startTyping(page)
   const guide = page.getByText('한/영 전환을 확인하세요')
   const first = page.locator('.char').first() // 원문 '죽는'의 '죽'
-  const metrics = page.getByRole('region', { name: '실시간 지표' })
+  const metrics = page.getByRole('region', { name: '상태 막대' })
 
   await page.keyboard.type('w') // 영어 상태에서 ㅈ 자리를 쳤다
 
