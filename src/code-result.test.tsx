@@ -52,6 +52,21 @@ test('자주 틀린 글자는 목표 글자별 상위 5개이고, Enter와 공�
   expect(frequentChars()).toEqual(['Enter 6번', '공백 4번', '; 4번', '( 3번', 'A 2번'])
 })
 
+test('자주 틀린 글자 막대는 가장 많이 틀린 글자를 100%로 두고 횟수에 비례한다', () => {
+  const pairs = Array.from('\n\n\n\n;;;;;;;;;;', (expectedJamo) => ({
+    expectedJamo,
+    typedJamo: 'x',
+  }))
+  const { type } = setup('a', pairs)
+
+  type('a')
+
+  const widths = within(result().getByRole('region', { name: '자주 틀린 글자' }))
+    .getAllByRole('listitem')
+    .map((item) => (item.querySelector('.frequent-bar') as HTMLElement).style.width)
+  expect(widths).toEqual(['100%', '40%'])
+})
+
 test('끝까지 치면 분당 타수, 정확도, 고친 오타 수, 실제로 친 시간이 보이고 WPM은 없다', () => {
   const { input, type, advance } = setup('ab;')
 

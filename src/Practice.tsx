@@ -553,19 +553,27 @@ function Result({
   return (
     <section className="result" aria-label="결과">
       {!result.completed && <p className="result-partial">부분 결과</p>}
-      <Metrics result={result} wpm={wpm} />
-      {frequent.length > 0 && (
-        <section className="frequent-jamo" aria-label={frequentTitle}>
-          <h2>{frequentTitle}</h2>
-          <ol>
-            {frequent.map(({ jamo, count }) => (
-              <li key={jamo}>
-                <span className="jamo">{jamoLabel(jamo)}</span> {count}번
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
+      <div className="result-columns">
+        <Metrics result={result} wpm={wpm} />
+        {frequent.length > 0 && (
+          <section className="frequent-jamo" aria-label={frequentTitle}>
+            <h2>{frequentTitle}</h2>
+            <ol>
+              {frequent.map(({ jamo, count }) => (
+                <li key={jamo}>
+                  <span className="jamo">{jamoLabel(jamo)}</span> {count}번
+                  {/* 막대는 눈으로 비교하는 보조 표시다. 글자와 횟수는 위에 글자로 있다. */}
+                  <span
+                    className="frequent-bar"
+                    aria-hidden="true"
+                    style={{ width: `${(count / frequent[0]!.count) * 100}%` }}
+                  />
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </div>
       <p className="result-guide">Enter 다음 글 · Tab, Enter 처음부터 다시</p>
     </section>
   )

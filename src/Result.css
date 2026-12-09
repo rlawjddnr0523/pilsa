@@ -3,6 +3,19 @@
   margin-top: 1.5rem;
 }
 
+/* 결과 두 칸: 왼쪽은 측정값, 오른쪽은 자주 틀린 글자. 좁은 화면에서는 위아래로 쌓는다. */
+.result-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+@media (max-width: 640px) {
+  .result-columns {
+    grid-template-columns: 1fr;
+  }
+}
+
 .result dl {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -35,7 +48,27 @@
 }
 
 .frequent-jamo h2 {
+  margin: 0 0 0.5rem;
   font-size: 1rem;
+}
+
+.frequent-jamo ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.frequent-jamo li {
+  margin-bottom: 0.5rem;
+}
+
+/* 막대: 가장 많이 틀린 글자가 칸 폭 전체이고 나머지는 횟수에 비례한다. */
+.frequent-bar {
+  display: block;
+  height: 0.5rem;
+  margin-top: 0.25rem;
+  border-radius: 0.25rem;
+  background: var(--incorrect);
 }
 
 .frequent-jamo .jamo {
