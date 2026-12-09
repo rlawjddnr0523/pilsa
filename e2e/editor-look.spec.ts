@@ -75,7 +75,7 @@ test('상태 막대의 숫자는 폭이 같은 숫자로 그려진다', async ({
   }
 })
 
-test('글 목록 버튼과 목록의 누르는 곳은 44px 이상이고, 키보드 초점은 2px 이상 테두리로 보인다', async ({
+test('글 목록 버튼과 서랍의 누르는 곳은 44px 이상이고, 키보드 초점은 2px 이상 테두리로 보인다', async ({
   page,
 }) => {
   await startWithPracticeText(page)
@@ -87,10 +87,13 @@ test('글 목록 버튼과 목록의 누르는 곳은 44px 이상이고, 키보�
 
   await listButton.click()
 
+  const drawer = page.getByRole('dialog', { name: '글 목록' })
   const targets = [
     listButton,
-    page.getByRole('button', { name: '무작위로 시작' }),
-    page.getByRole('radiogroup', { name: '언어' }).locator('label').first(),
+    drawer.getByRole('button', { name: '닫기' }),
+    drawer.getByRole('tab', { name: '한국어' }),
+    drawer.getByRole('button', { name: '아무 글이나 시작' }),
+    drawer.getByRole('listitem').first().getByRole('button'),
   ]
   for (const target of targets) {
     const box = (await target.boundingBox())!

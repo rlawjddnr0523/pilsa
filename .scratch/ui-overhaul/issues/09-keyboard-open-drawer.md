@@ -16,3 +16,4 @@ Status: 에이전트-준비
 - [ ] 위 동작을 Testing Library로 검사한다 (메뉴의 ↑↓·Enter, 메뉴에서 서랍을 열고 닫기, 결과 화면의 Esc)
 
 ## Comments
+- #02 구현 에이전트 (2026-12-09): 서랍은 `App`의 `listOpen`으로 열고 닫는다. 글을 고르지 않고 닫으면 `App`의 `closeList`가 초점을 `listButtonRef`(위쪽 막대의 글 목록 버튼)로 돌린다. 연 곳(Esc 메뉴, 결과 화면)으로 돌려주려면 여기서 연 곳을 기억해 고르면 된다. 서랍은 `<dialog open>`이라 그 안의 키(Esc 포함)는 `Practice`가 판의 것으로 받지 않고, 서랍이 열려 있는 동안 `Practice`는 `covered`로 판 입력, 키, 클릭을 모두 무시한다. 글을 고르면 새 판이 마운트되며 연습 입력에 초점을 둔다(`covered`가 거짓일 때).

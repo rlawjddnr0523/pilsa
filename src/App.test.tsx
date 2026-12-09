@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, expect, test } from 'vitest'
 import { App } from './App'
 import { builtinCTexts } from './builtin-c-texts'
@@ -23,6 +23,9 @@ test('앱이 본문 영역을 그린다', () => {
 })
 
 const topBar = () => within(screen.getByRole('banner'))
+
+const drawer = () => screen.getByRole('dialog', { name: '글 목록' })
+const queryDrawer = () => screen.queryByRole('dialog', { name: '글 목록' })
 
 /** 위쪽 막대 가운데의 지금 글 제목과 언어 */
 const currentTextLabel = () =>
@@ -88,24 +91,6 @@ test('난수가 달라지면 다른 글로 시작된다', () => {
   expect(currentSource()).toBe(builtinTexts.at(-1)!.source)
 })
 
-test('목록에 제목, 작가, 글자 수, 언어가 보인다', () => {
-  render(<App random={() => 0} />)
-
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-
-  const list = screen.getByRole('region', { name: '글 목록' })
-  for (const text of builtinTexts) {
-    const row = within(list).getByRole('row', { name: new RegExp(text.title) })
-    const cells = within(row).getAllByRole('cell')
-    expect(cells.map((cell) => cell.textContent)).toEqual([
-      text.title,
-      text.author,
-      String(Array.from(text.source).length),
-      '한국어',
-    ])
-  }
-})
-
 test('목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', () => {
   const target = builtinTexts.at(-1)!
   render(<App random={() => 0} />)
@@ -114,32 +99,33 @@ test('목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', (
   fireEvent.click(screen.getByRole('button', { name: target.title }))
 
   expect(currentSource()).toBe(target.source)
-  expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
+  expect(queryDrawer()).toBeNull()
 })
 
+/** 글 목록 서랍의 언어 탭 */
 const languageChoice = (name: string) =>
-  within(screen.getByRole('radiogroup', { name: '언어' })).getByRole<HTMLInputElement>('radio', {
-    name,
-  })
+  within(screen.getByRole('tablist', { name: '언어' })).getByRole('tab', { name })
 
-test('글 목록 위에 언어 선택이 있고, 열었을 때는 한국어가 골라져 있다', () => {
+const isSelected = (tab: HTMLElement) => tab.getAttribute('aria-selected') === 'true'
+
+test('글 목록 서랍 위쪽에 언어 탭이 있고, 열었을 때는 한국어가 골라져 있다', () => {
   render(<App random={() => 0} />)
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 
-  expect(languageChoice('한국어').checked).toBe(true)
-  expect(languageChoice('영어').checked).toBe(false)
-  // 언어 선택이 글 목록보다 앞에 있다.
-  const list = screen.getByRole('region', { name: '글 목록' })
-  const selector = screen.getByRole('radiogroup', { name: '언어' })
+  expect(isSelected(languageChoice('한국어'))).toBe(true)
+  expect(isSelected(languageChoice('영어'))).toBe(false)
+  // 언어 탭이 글 카드 목록보다 앞에 있다.
+  const list = within(drawer()).getByRole('list')
+  const selector = screen.getByRole('tablist', { name: '언어' })
   expect(selector.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 })
 
+/** 서랍의 글 카드 제목들. 카드 버튼의 이름이 제목이다. */
 const listedTitles = () =>
-  within(screen.getByRole('region', { name: '글 목록' }))
-    .getAllByRole('row')
-    .slice(1) // 머리행
-    .map((row) => within(row).getAllByRole('cell')[0]!.textContent)
+  within(within(drawer()).getByRole('list'))
+    .getAllByRole('button')
+    .map((card) => document.getElementById(card.getAttribute('aria-labelledby')!)!.textContent)
 
 test('글 목록에는 고른 언어의 내장 글만 나온다', () => {
   render(<App random={() => 0} />)
@@ -158,8 +144,8 @@ test('영어를 고르면 영어 내장 글로 판이 시작되고 목록은 열
   fireEvent.click(languageChoice('영어'))
 
   expect(currentSource()).toBe(builtinEnglishTexts[0]!.source)
-  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
-  expect(languageChoice('영어').checked).toBe(true)
+  expect(drawer()).toBeDefined()
+  expect(isSelected(languageChoice('영어'))).toBe(true)
 })
 
 test('영어를 고를 때 시작하는 글은 무작위로 고른다', () => {
@@ -171,36 +157,19 @@ test('영어를 고를 때 시작하는 글은 무작위로 고른다', () => {
   expect(currentSource()).toBe(builtinEnglishTexts.at(-1)!.source)
 })
 
-test('언어를 고른 뒤 열린 목록에서도 입력과 일시정지는 기존 글 목록과 같다', () => {
-  render(<App random={() => 0} />)
-  clickTopButton('글 목록')
-  fireEvent.click(languageChoice('영어'))
+/** 글 목록 서랍을 닫기 버튼으로 닫는다. */
+const closeDrawer = () => fireEvent.click(within(drawer()).getByRole('button', { name: '닫기' }))
 
-  // 새 판은 바로 칠 수 있다.
-  expect(document.activeElement).toBe(practiceInput())
-  expect(pauseGuide()).toBeNull()
-  type(builtinEnglishTexts[0]!.source[0]!)
-
-  // 목록의 단추로 포커스가 옮겨 가면 일시정지하고, 아무 키나 누르면 이어 한다.
-  const button = screen.getByRole('button', { name: '무작위로 시작' })
-  act(() => button.focus())
-  expect(pauseGuide()).not.toBeNull()
-  fireEvent.keyDown(button, { key: 'a' })
-  expect(document.activeElement).toBe(practiceInput())
-  expect(pauseGuide()).toBeNull()
-  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
-})
-
-/** 글 목록을 열고 언어를 고른 뒤 목록을 닫는다. */
+/** 글 목록 서랍을 열고 언어를 고른 뒤 서랍을 닫는다. */
 function chooseLanguage(name: string) {
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice(name))
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
+  closeDrawer()
 }
 
 function startRandom() {
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+  fireEvent.click(screen.getByRole('button', { name: '아무 글이나 시작' }))
 }
 
 test('영어의 무작위로 시작은 영어 글에서 고르고, 입력을 시작한 영어 글은 뺀다', () => {
@@ -267,7 +236,7 @@ test('화면에 나왔지만 치지 않은 글은 무작위로 다시 나올 수
   expect(currentSource()).toBe(builtinTexts[0]!.source)
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+  fireEvent.click(screen.getByRole('button', { name: '아무 글이나 시작' }))
 
   expect(currentSource()).toBe(builtinTexts[0]!.source)
 })
@@ -277,7 +246,7 @@ test('입력을 시작한 글은 무작위에서 빠진다', () => {
   typeFirstChar()
 
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+  fireEvent.click(screen.getByRole('button', { name: '아무 글이나 시작' }))
 
   expect(currentSource()).toBe(builtinTexts[1]!.source)
 })
@@ -294,20 +263,29 @@ function clickTopButton(name: string) {
   return button
 }
 
-test('글 목록 단추를 누른 뒤에도 Esc는 일시정지 메뉴를 연다', () => {
+/** 글 목록 서랍을 열었다가 Esc로 닫는다. 초점은 글 목록 버튼에 남는다. */
+function openAndEscapeDrawer() {
+  const button = clickTopButton('글 목록')
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(queryDrawer()).toBeNull()
+  expect(document.activeElement).toBe(button)
+  return button
+}
+
+test('서랍을 닫아 초점이 글 목록 버튼에 돌아온 뒤에도 Esc는 일시정지 메뉴를 연다', () => {
   render(<App random={() => 0} />)
   typeFirstChar()
 
-  const button = clickTopButton('글 목록')
+  const button = openAndEscapeDrawer()
   fireEvent.keyDown(button, { key: 'Escape' })
 
   expect(screen.getByRole('group', { name: '일시정지 메뉴' })).toBeDefined()
 })
 
-test('글 목록 단추를 누른 뒤 Enter나 Space는 단추를 다시 누르지 않고 판으로 돌아와 이어 한다', () => {
+test('서랍을 닫아 초점이 글 목록 버튼에 돌아온 뒤 Enter나 Space는 버튼을 다시 누르지 않고 판으로 돌아와 이어 한다', () => {
   render(<App random={() => 0} />)
   typeFirstChar()
-  const button = clickTopButton('글 목록')
+  const button = openAndEscapeDrawer()
   expect(pauseGuide()).not.toBeNull()
 
   const enterNotPrevented = fireEvent.keyDown(button, { key: 'Enter' })
@@ -318,7 +296,8 @@ test('글 목록 단추를 누른 뒤 Enter나 Space는 단추를 다시 누르�
 
   button.focus()
   expect(fireEvent.keyDown(button, { key: ' ' })).toBe(false)
-  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+  expect(document.activeElement).toBe(practiceInput())
+  expect(queryDrawer()).toBeNull()
 })
 
 /** 조합 없이 글자를 확정해 넣는다. */
@@ -407,6 +386,11 @@ const radiosIn = (group: string) =>
     .getAllByRole<HTMLInputElement>('radio')
     .map((radio) => radio.parentElement!.textContent)
 
+const tabsIn = (group: string) =>
+  within(screen.getByRole('tablist', { name: group }))
+    .getAllByRole('tab')
+    .map((tab) => tab.textContent)
+
 const codeChoice = (name: string) =>
   within(screen.getByRole('radiogroup', { name: '코드 언어' })).getByRole<HTMLInputElement>('radio', {
     name,
@@ -418,16 +402,16 @@ function expectCodeText(text: BuiltinText) {
   expect(shown).toEqual(text.source.split('\n').slice(0, 15))
 }
 
-test('언어 선택은 한국어, 영어, 코드이고, 코드를 골라야 C와 Java 선택이 나온다', () => {
+test('언어 탭은 한국어, 영어, 코드이고, 코드를 골라야 C와 Java 선택이 나온다', () => {
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 
-  expect(radiosIn('언어')).toEqual(['한국어', '영어', '코드'])
+  expect(tabsIn('언어')).toEqual(['한국어', '영어', '코드'])
   expect(screen.queryByRole('radiogroup', { name: '코드 언어' })).toBeNull()
 
   fireEvent.click(languageChoice('코드'))
 
-  expect(languageChoice('코드').checked).toBe(true)
+  expect(isSelected(languageChoice('코드'))).toBe(true)
   expect(radiosIn('코드 언어')).toEqual(['C', 'Java'])
 })
 
@@ -439,8 +423,8 @@ test('코드를 처음 고르면 C 무작위 글로 판이 시작되고 목록�
 
   expect(codeChoice('C').checked).toBe(true)
   expectCodeText(builtinCTexts.at(-1)!)
-  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
-  expect(document.activeElement).toBe(practiceInput())
+  // 서랍이 열려 있으니 초점은 서랍 안에 남는다.
+  expect(drawer().contains(document.activeElement)).toBe(true)
 })
 
 test('Java를 고르면 Java 무작위 글로 판이 시작되고 목록은 열린 채 남는다', () => {
@@ -450,10 +434,10 @@ test('Java를 고르면 Java 무작위 글로 판이 시작되고 목록은 열�
 
   fireEvent.click(codeChoice('Java'))
 
-  expect(languageChoice('코드').checked).toBe(true)
+  expect(isSelected(languageChoice('코드'))).toBe(true)
   expect(codeChoice('Java').checked).toBe(true)
   expectCodeText(builtinJavaTexts[0]!)
-  expect(screen.getByRole('region', { name: '글 목록' })).toBeDefined()
+  expect(drawer()).toBeDefined()
 })
 
 test('같은 세션에서 코드를 다시 고르면 마지막에 고른 코드 언어가 나온다', () => {
@@ -477,46 +461,16 @@ test('같은 세션에서 코드를 다시 고르면 마지막에 고른 코드 
   expectCodeText(builtinCTexts[0]!)
 })
 
-const columnHeaders = () =>
-  within(screen.getByRole('region', { name: '글 목록' }))
-    .getAllByRole('columnheader')
-    .map((header) => header.textContent)
-
-const rowCells = (title: string) =>
-  within(
-    within(screen.getByRole('region', { name: '글 목록' })).getByRole('row', {
-      name: new RegExp(title),
-    }),
-  )
-    .getAllByRole('cell')
-    .map((cell) => cell.textContent)
-
 test.each([
   ['C', builtinCTexts],
   ['Java', builtinJavaTexts],
-] as const)('%s 글 목록은 제목, 작가, 줄 수를 보여준다', (name, texts) => {
+] as const)('%s 글 목록에는 그 코드 언어의 글만 나온다', (name, texts) => {
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(languageChoice('코드'))
   fireEvent.click(codeChoice(name))
 
-  expect(columnHeaders()).toEqual(['제목', '작가', '줄 수'])
   expect(listedTitles()).toEqual(texts.map((text) => text.title))
-  for (const text of texts) {
-    // 빈 줄도 센다. 편집기 화면의 마지막 줄 번호와 같다.
-    const lineCount = text.source.match(/\n/g)!.length + 1
-    expect(rowCells(text.title)).toEqual([text.title, 'pilsa', String(lineCount)])
-  }
-})
-
-test('한국어와 영어 목록의 열은 제목, 작가, 글자 수, 언어 그대로다', () => {
-  render(<App random={() => 0} />)
-  fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
-  expect(columnHeaders()).toEqual(['제목', '작가', '글자 수', '언어'])
-
-  fireEvent.click(languageChoice('영어'))
-
-  expect(columnHeaders()).toEqual(['제목', '작가', '글자 수', '언어'])
 })
 
 test('코드 목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌다', () => {
@@ -528,7 +482,7 @@ test('코드 목록에서 글을 고르면 그 글로 바뀌고 목록이 닫힌
   fireEvent.click(screen.getByRole('button', { name: target.title }))
 
   expectCodeText(target)
-  expect(screen.queryByRole('region', { name: '글 목록' })).toBeNull()
+  expect(queryDrawer()).toBeNull()
 })
 
 test('입력을 시작한 C 글은 C 무작위에서만 빠지고, Java는 따로 센다', () => {
@@ -542,9 +496,10 @@ test('입력을 시작한 C 글은 C 무작위에서만 빠지고, Java는 따�
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
   fireEvent.click(codeChoice('Java'))
   expectCodeText(builtinJavaTexts[0]!)
+  closeDrawer()
 
   type(builtinJavaTexts[0]!.source[0]!)
-  fireEvent.click(screen.getByRole('button', { name: '무작위로 시작' }))
+  startRandom()
   expectCodeText(builtinJavaTexts[1]!)
 
   // C로 돌아가면 C에서 친 첫 글만 빠져 있다.

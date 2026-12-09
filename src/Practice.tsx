@@ -179,6 +179,11 @@ interface PracticeProps {
   readonly onNext?: () => void
   /** 판의 첫 유효 입력이 들어온 뒤 불린다. 여러 번 불려도 문제없어야 한다. */
   readonly onStart?: () => void
+  /**
+   * 판이 글 목록 서랍에 덮여 있는지. 덮여 있는 동안은 판 입력을 받지 않는다.
+   * 연습 입력에 초점을 두지 않고, 키와 클릭을 판의 것으로 받지 않는다.
+   */
+  readonly covered?: boolean
   readonly clock?: Clock
 }
 
@@ -196,6 +201,7 @@ export function Practice({
   onEnd,
   onNext,
   onStart,
+  covered = false,
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -212,10 +218,12 @@ export function Practice({
   const finishedRef = useRef(finished)
   const menuOpenRef = useRef(menuOpen)
   const onNextRef = useRef(onNext)
+  const coveredRef = useRef(covered)
   useEffect(() => {
     finishedRef.current = finished
     menuOpenRef.current = menuOpen
     onNextRef.current = onNext
+    coveredRef.current = covered
   })
 
   const sourceRef = useRef<HTMLDivElement>(null)
@@ -250,7 +258,7 @@ export function Practice({
 
   useEffect(() => {
     const input = inputRef.current!
-    input.focus()
+    if (!coveredRef.current) input.focus()
     // Tab 다음 Enter를 기다리는 중인지. Tab만으로는 아무 일도 일어나지 않는다.
     let tabPressed = false
     // 지금 Tab 다음 Enter로 다시 시작할 수 있는지. 코드 글은 Enter가 판 입력이라, 치는 중에는 안 되고
@@ -258,7 +266,9 @@ export function Practice({
     const canRestartByKeys = () => !code || finishedRef.current || menuOpenRef.current
     const detach = attachInputAdapter(
       input,
-      (event) => dispatch({ type: 'input', input: event, at: clock.now() }),
+      (event) => {
+        if (!coveredRef.current) dispatch({ type: 'input', input: event, at: clock.now() })
+      },
       // 코드 글의 Enter는 판 입력이다. 결과 화면의 Enter와 다시 시작의 Enter는 아니다.
       {
         takesEnter: code
@@ -275,7 +285,7 @@ export function Practice({
     // 다른 입력란이나 대화상자 안에서 누른 키는 건드리지 않는다.
     // 그 밖에는 단추에 포커스가 있어도 판의 키로 받는다.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (takesKeys(event.target, input)) return
+      if (coveredRef.current || takesKeys(event.target, input)) return
       // 입력 어댑터가 먼저 받아 판 입력으로 바꾼 Enter인지. 그 Enter로 판이 끝나도 다음 글로 넘어가지 않는다.
       const typedEnter = event.key === 'Enter' && event.defaultPrevented
       // 단추를 누른 뒤 포커스가 단추에 남아 있어도 Enter나 Space가 그 단추를 다시 누르지 않게 막는다.
@@ -302,7 +312,8 @@ export function Practice({
       }
     }
     const onClick = (event: MouseEvent) => {
-      if (!handlesItself(event.target, input)) focusAndResume()
+      if (coveredRef.current || handlesItself(event.target, input)) return
+      focusAndResume()
     }
     const onBlur = () => dispatch({ type: 'pause', reason: 'blur', at: clock.now() })
     const onVisibilityChange = () => {

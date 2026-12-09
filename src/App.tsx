@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { typoPairsIn, type AttemptResult } from './attempt'
 import './theme.css'
 import './app.css'
@@ -17,6 +17,7 @@ import { LanguageSelect } from './LanguageSelect'
 import { pickRandomTextIn, textsIn } from './pick-text'
 import { codeSource, joinLines } from './reflow'
 import { Practice } from './Practice'
+import { TextDrawer } from './TextDrawer'
 import { TextList } from './TextList'
 import { TopBar } from './TopBar'
 import type { TestEntry } from './test-entry'
@@ -108,6 +109,7 @@ export function App({
     ),
   )
   const [listOpen, setListOpen] = useState(false)
+  const listButtonRef = useRef<HTMLButtonElement>(null)
   /** 지금 치는 글과 같은 언어의 결과에서 나온 오타 쌍 */
   const sessionTypoPairs = useMemo(
     () => typoPairsIn(session.results, session.current.language),
@@ -117,10 +119,15 @@ export function App({
   const startNew = (text: BuiltinText) => setSession((previous) => startText(text, previous))
   const randomIn = (language: Language) =>
     pickRandomTextIn(allTexts, language, session.playedIds, random)
-  /** 글을 골라 시작하면 목록을 닫는다. */
+  /** 글을 골라 시작하면 서랍을 닫는다. 새 판이 연습 입력에 초점을 두어 바로 칠 수 있다. */
   const begin = (text: BuiltinText) => {
     startNew(text)
     setListOpen(false)
+  }
+  /** 글을 고르지 않고 서랍을 닫는다(Esc, 바깥 누르기, 닫기 버튼). 초점은 글 목록 버튼으로 돌아간다. */
+  const closeList = () => {
+    setListOpen(false)
+    listButtonRef.current?.focus()
   }
   /** 지금 치는 글과 같은 언어의 무작위 글로 시작한다. */
   const beginRandom = () => begin(randomIn(session.current.language))
@@ -142,24 +149,10 @@ export function App({
         title={session.current.title}
         language={session.current.language}
         listOpen={listOpen}
+        listButtonRef={listButtonRef}
         onToggleList={() => setListOpen((open) => !open)}
       />
       <main>
-        {listOpen && (
-          <>
-            <LanguageSelect
-              value={session.current.language}
-              lastCodeLanguage={session.lastCodeLanguage}
-              onChange={changeLanguage}
-            />
-            <TextList
-              texts={textsIn(allTexts, session.current.language)}
-              language={session.current.language}
-              onSelect={begin}
-              onRandom={beginRandom}
-            />
-          </>
-        )}
         <Practice
           key={session.current.key}
           source={session.current.source}
@@ -171,8 +164,25 @@ export function App({
           }
           onNext={beginRandom}
           onStart={markPlayed}
+          covered={listOpen}
         />
       </main>
+      {listOpen && (
+        <TextDrawer onClose={closeList}>
+          <LanguageSelect
+            value={session.current.language}
+            lastCodeLanguage={session.lastCodeLanguage}
+            onChange={changeLanguage}
+          >
+            <TextList
+              texts={textsIn(allTexts, session.current.language)}
+              currentTextId={session.current.textId}
+              onSelect={begin}
+              onRandom={beginRandom}
+            />
+          </LanguageSelect>
+        </TextDrawer>
+      )}
     </>
   )
 }
