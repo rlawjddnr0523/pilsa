@@ -404,6 +404,9 @@ export function Practice({
       // 마우스로 누른 뒤 남은 초점이면 아래의 다른 단추와 똑같이 막고 판으로 돌려보낸다.
       const pressedByPointer = pointerPressed !== null && pointerPressed === keyActivatable(event.target)
       pointerPressed = null
+      // 마우스로 누른 스위치에 남은 초점은 이 키에서 판으로 돌려보낸다. Tab은 초점을 옮기지 않으므로,
+      // 돌려보내지 않으면 다음 Enter가 키보드로 초점을 옮긴 스위치의 Enter로 오해받아 스위치를 또 누른다.
+      if (pressedByPointer) input.focus()
       if (isActivationKey(event) && keyActivatable(event.target) && !pressedByPointer) {
         tabPressed = false
         return

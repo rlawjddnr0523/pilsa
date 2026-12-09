@@ -214,3 +214,47 @@ test.each(['Enter', ' '])(
     expect(document.activeElement).toBe(input)
   },
 )
+
+/** 키를 지금 초점이 있는 곳에 보낸다. 초점이 없으면 body에 보낸다. */
+const pressKey = (key: string) => fireEvent.keyDown(document.activeElement ?? document.body, { key })
+
+test('마우스로 스위치를 누른 뒤 Tab, Enter는 테마를 또 바꾸지 않고 처음부터 다시 한다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+  pressSwitch('mouse') // 마우스로 눌러 테마가 바뀐다
+  expect(switchTo('dark')).not.toBeNull()
+
+  pressKey('Tab')
+  pressKey('Enter')
+
+  expect(switchTo('dark')).not.toBeNull()
+  expect(screen.getAllByText(/./, { selector: '.char' })[0]!.getAttribute('data-state')).toBe('pending')
+  expect(pauseGuide()).toBeNull()
+})
+
+test('마우스로 스위치를 누른 뒤 Esc, Enter는 테마를 또 바꾸지 않고 메뉴의 이어 하기를 실행한다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+  const { input } = pressSwitch('mouse')
+  expect(switchTo('dark')).not.toBeNull()
+
+  pressKey('Escape')
+  expect(screen.getByRole('group', { name: '일시정지 메뉴' })).not.toBeNull()
+  pressKey('Enter')
+
+  expect(switchTo('dark')).not.toBeNull()
+  expect(pauseGuide()).toBeNull()
+  expect(document.activeElement).toBe(input)
+})
+
+test('키보드로 초점을 옮긴 스위치는 Tab을 눌러도 Enter로 계속 눌린다', () => {
+  setSystemTheme('dark')
+  render(<App random={() => 0} />)
+  const { button } = pressSwitch('keyboard')
+
+  pressKey('Tab')
+  const notPrevented = fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Enter' })
+
+  expect(notPrevented).toBe(true)
+  expect(document.activeElement).toBe(button)
+})
