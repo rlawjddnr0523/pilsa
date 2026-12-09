@@ -277,18 +277,25 @@ export function Practice({
     menuItemsRef.current = menuItems
     selectedRef.current = selected
   })
-  // 서랍을 열어 달라고 한 연습 글이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 입력란으로 초점을 돌린다.
+  // 서랍을 열어 달라고 한 연습 글(Esc 메뉴나 결과 창)이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 초점을 돌려받는다.
+  // 결과 창 상태이면 결과 창으로, 아니면 입력란으로 돌린다.
   const openedListRef = useRef(covered && listOpenedHere)
   useEffect(() => {
     if (covered || !openedListRef.current) return
     openedListRef.current = false
-    // 결과 화면에서 연 서랍이면 결과 창이, 그 밖에는 입력란이 초점을 되찾는다.
     ;(finishedRef.current ? resultRef.current : inputRef.current)?.focus()
   }, [covered])
 
   // 판이 끝나 결과 창이 뜨면 초점을 그 안으로 옮긴다. 키 처리는 문서 전체가 받으므로 창 자체가 초점을 받아도 된다.
+  // 결과 창이 사라지며 판이 다시 시작되면(처음부터 다시) 입력란으로 옮긴다. 끝난 동안 입력란은 inert라 다시 그린 뒤에야 초점을 받는다.
+  const wasFinishedRef = useRef(false)
   useEffect(() => {
-    if (finished && !coveredRef.current) resultRef.current?.focus()
+    if (finished) {
+      if (!coveredRef.current) resultRef.current?.focus()
+    } else if (wasFinishedRef.current) {
+      inputRef.current?.focus()
+    }
+    wasFinishedRef.current = finished
   }, [finished])
 
   const sourceRef = useRef<HTMLDivElement>(null)
@@ -342,7 +349,8 @@ export function Practice({
   /** 손가락 화면의 처음부터(다시) 버튼. Esc 메뉴의 "처음부터 다시"와 Tab, Enter와 같다. */
   function restartByTouch() {
     dispatch({ type: 'restart', at: clock.now() })
-    inputRef.current?.focus()
+    // 결과 창에서 다시 시작하면 입력란은 inert라 지금 초점을 받지 못한다. 결과 창이 사라진 뒤 효과가 옮긴다.
+    if (!finished) inputRef.current?.focus()
   }
   /** 손가락 화면의 다음 글 버튼. 결과 화면의 Enter와 같다. */
   function nextByTouch() {
@@ -450,8 +458,6 @@ export function Practice({
         tabPressed = true
       } else if (enter && afterTab && canRestartByKeys()) {
         dispatch({ type: 'restart', at: clock.now() })
-        // 결과 창이 사라지므로 초점을 입력란으로 옮겨 바로 칠 수 있게 한다.
-        input.focus()
       } else if (enter && finishedRef.current && !event.repeat) {
         // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
         onNextRef.current?.()
@@ -599,6 +605,8 @@ export function Practice({
       <input
         ref={inputRef}
         className="hidden-input"
+        // 결과 창이 떠 있는 동안 보조 기술이 닿지 않게 한다. 다시 시작하면 효과가 초점을 돌려준다.
+        inert={finished}
         aria-label="연습 입력"
         // 메뉴가 열려 있는 동안 초점은 이 입력란에 있으므로, 골라진 메뉴 항목을 보조 기술이 알 수 있게 가리킨다.
         aria-controls={menuOpen ? `${menuId}-menu` : undefined}
