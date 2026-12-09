@@ -44,7 +44,7 @@ test('Esc는 일시정지 메뉴를 열고, 이어 하기로 돌아온다', asyn
   await page.keyboard.press('Escape')
 
   const menu = page.getByRole('group', { name: '일시정지 메뉴' })
-  await expect(menu.getByRole('button')).toHaveText(['이어 하기', '처음부터 다시', '그만두기'])
+  await expect(menu.getByRole('button')).toHaveText(['이어 하기', '처음부터 다시', '글 목록', '그만두기'])
   await expect(page.getByText(guideText)).toBeVisible()
 
   await menu.getByRole('button', { name: '이어 하기' }).click()

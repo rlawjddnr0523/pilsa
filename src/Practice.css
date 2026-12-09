@@ -210,6 +210,12 @@
   pointer-events: auto;
 }
 
+/* 키보드로 고른 항목. 초점은 숨긴 입력란에 있으므로 초점 테두리와 같은 2px 테두리로 보인다(모양은 #05에서 다룬다). */
+.pause-menu [aria-current='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
 /* 입력 안내(한/영 불일치, Caps Lock). 글 틀 아래에 띄워 원문 자리가 흔들리지 않게 한다. 둘이 함께 뜨면 나란히 놓는다. */
 .input-notices {
   position: absolute;

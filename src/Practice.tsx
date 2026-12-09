@@ -71,6 +71,21 @@ function resultViewOf(language: Language): ResultView {
   return isCodeLanguage(language) ? CODE_RESULT : RESULT_BY_LANGUAGE[language]
 }
 
+/** Esc 메뉴의 선택지 */
+type MenuAction = 'resume' | 'restart' | 'list' | 'quit'
+
+const MENU_ITEMS: readonly { readonly action: MenuAction; readonly label: string }[] = [
+  { action: 'resume', label: '이어 하기' },
+  { action: 'restart', label: '처음부터 다시' },
+  { action: 'list', label: '글 목록' },
+  { action: 'quit', label: '그만두기' },
+]
+
+/** 글 목록을 열 길이 없으면(부르는 쪽이 onOpenList를 주지 않으면) 메뉴에 글 목록을 두지 않는다. */
+function menuItemsOf(canOpenList: boolean) {
+  return canOpenList ? MENU_ITEMS : MENU_ITEMS.filter(({ action }) => action !== 'list')
+}
+
 interface PracticeState {
   /** 이 판의 원문. 처음부터 다시 할 때 쓴다. */
   readonly source: string
@@ -184,6 +199,12 @@ interface PracticeProps {
    * 연습 입력에 초점을 두지 않고, 키와 클릭을 판의 것으로 받지 않는다.
    */
   readonly covered?: boolean
+  /**
+   * 키보드로 글 목록 서랍을 열어 달라는 요청. Esc 메뉴의 "글 목록"과 결과 화면의 Esc가 부른다.
+   * 서랍을 닫아 `covered`가 거짓으로 돌아오면 연습 입력으로 초점을 돌려, 열었던 메뉴나 결과 화면이 이어서 키를 받는다.
+   * 없으면 메뉴에 글 목록이 없고 결과 화면의 Esc도 아무것도 열지 않는다.
+   */
+  readonly onOpenList?: () => void
   readonly clock?: Clock
 }
 
@@ -202,6 +223,7 @@ export function Practice({
   onNext,
   onStart,
   covered = false,
+  onOpenList,
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -219,12 +241,28 @@ export function Practice({
   const menuOpenRef = useRef(menuOpen)
   const onNextRef = useRef(onNext)
   const coveredRef = useRef(covered)
+  const onOpenListRef = useRef(onOpenList)
+  // Esc 메뉴에서 골라진 항목의 위치. 메뉴를 열 때마다 이어 하기(0)로 돌아간다.
+  const [selected, setSelected] = useState(0)
+  const menuItems = menuItemsOf(onOpenList !== undefined)
+  const menuItemsRef = useRef(menuItems)
+  const selectedRef = useRef(selected)
   useEffect(() => {
     finishedRef.current = finished
     menuOpenRef.current = menuOpen
     onNextRef.current = onNext
     coveredRef.current = covered
+    onOpenListRef.current = onOpenList
+    menuItemsRef.current = menuItems
+    selectedRef.current = selected
   })
+  // 서랍을 열어 달라고 한 판이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 입력란으로 초점을 돌린다.
+  const openedListRef = useRef(false)
+  useEffect(() => {
+    if (covered || !openedListRef.current) return
+    openedListRef.current = false
+    inputRef.current?.focus()
+  }, [covered])
 
   const sourceRef = useRef<HTMLDivElement>(null)
   const probeRef = useRef<HTMLSpanElement>(null)
@@ -256,6 +294,30 @@ export function Practice({
     code ? CODE_VISIBLE_LINE_COUNT : VISIBLE_LINE_COUNT,
   )
 
+  /** 서랍을 열어 달라고 한다. 판은 일시정지든 결과 화면이든 그대로 두고, 서랍을 닫으면 초점이 돌아온다. */
+  function openList() {
+    openedListRef.current = true
+    onOpenListRef.current?.()
+  }
+
+  function onMenu(action: MenuAction) {
+    if (action === 'list') {
+      // 판은 일시정지 그대로다. 초점은 서랍이 가져간다.
+      openList()
+      return
+    }
+    dispatch({ type: action, at: clock.now() })
+    inputRef.current?.focus()
+  }
+  /** 골라진 항목(위치)을 실행한다. */
+  function runMenu(index: number) {
+    onMenu(menuItemsRef.current[index]!.action)
+  }
+  const runMenuRef = useRef(runMenu)
+  useEffect(() => {
+    runMenuRef.current = runMenu
+  })
+
   useEffect(() => {
     const input = inputRef.current!
     if (!coveredRef.current) input.focus()
@@ -264,6 +326,7 @@ export function Practice({
     // 지금 Tab 다음 Enter로 다시 시작할 수 있는지. 코드 글은 Enter가 판 입력이라, 치는 중에는 안 되고
     // Esc 메뉴가 열려 있을 때와 결과 화면에서만 된다.
     const canRestartByKeys = () => !code || finishedRef.current || menuOpenRef.current
+    // 메뉴가 열려 있을 때의 Enter는 골라진 항목을 실행한다. 코드 글이어도 판 입력이 아니다.
     const detach = attachInputAdapter(
       input,
       (event) => {
@@ -272,7 +335,8 @@ export function Practice({
       // 코드 글의 Enter는 판 입력이다. 결과 화면의 Enter와 다시 시작의 Enter는 아니다.
       {
         takesEnter: code
-          ? () => !finishedRef.current && !(tabPressed && canRestartByKeys())
+          ? () =>
+              !finishedRef.current && !menuOpenRef.current && !(tabPressed && canRestartByKeys())
           : undefined,
       },
     )
@@ -305,8 +369,28 @@ export function Practice({
       } else if (enter && finishedRef.current && !event.repeat) {
         // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
         onNextRef.current?.()
+      } else if (enter && menuOpenRef.current) {
+        // 눌린 채 반복되는 Enter는 항목을 또 실행하지 않는다.
+        event.preventDefault()
+        if (!event.repeat) runMenuRef.current(selectedRef.current)
+      } else if (
+        (shortcut === 'ArrowUp' || shortcut === 'ArrowDown') &&
+        menuOpenRef.current &&
+        !isImeKey(event)
+      ) {
+        event.preventDefault()
+        const count = menuItemsRef.current.length
+        const step = shortcut === 'ArrowDown' ? 1 : count - 1
+        setSelected((index) => (index + step) % count)
       } else if (shortcut === 'Escape') {
-        dispatch({ type: 'escape', at: clock.now() })
+        if (finishedRef.current && onOpenListRef.current) {
+          // 결과 화면의 Esc는 글 목록 서랍을 연다.
+          openList()
+        } else {
+          // 메뉴를 새로 열 때는 이어 하기가 골라져 있다.
+          if (!menuOpenRef.current) setSelected(0)
+          dispatch({ type: 'escape', at: clock.now() })
+        }
       } else {
         focusAndResume()
       }
@@ -333,11 +417,6 @@ export function Practice({
       input.removeEventListener('blur', onBlur)
     }
   }, [clock, code])
-
-  function onMenu(action: 'resume' | 'restart' | 'quit') {
-    dispatch({ type: action, at: clock.now() })
-    inputRef.current?.focus()
-  }
 
   const result = resultOf(attempt, { textId, language, typingMs: typingMs(timer, now), endedAt: now })
 
@@ -430,15 +509,20 @@ export function Practice({
           </div>
           {menuOpen && (
             <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
-              <button type="button" onClick={() => onMenu('resume')}>
-                이어 하기
-              </button>
-              <button type="button" onClick={() => onMenu('restart')}>
-                처음부터 다시
-              </button>
-              <button type="button" onClick={() => onMenu('quit')}>
-                그만두기
-              </button>
+              {menuItems.map(({ action, label }, index) => (
+                <button
+                  key={action}
+                  type="button"
+                  // 골라진 항목. 초점은 입력란에 있으므로 이 표시가 초점 테두리를 대신한다.
+                  aria-current={index === selected ? 'true' : undefined}
+                  onClick={() => {
+                    setSelected(index)
+                    onMenu(action)
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           )}
         </div>
@@ -453,9 +537,10 @@ export function Practice({
                 : undefined
             }
             frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
+            canOpenList={onOpenList !== undefined}
           />
         ) : (
-          <EmptyResult />
+          <EmptyResult canOpenList={onOpenList !== undefined} />
         ))}
     </div>
   )
@@ -529,11 +614,11 @@ function jamoLabel(jamo: string): string {
 }
 
 /** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */
-function EmptyResult() {
+function EmptyResult({ canOpenList }: { canOpenList: boolean }) {
   return (
     <section className="result" aria-label="결과">
       <p>친 글자가 없어 결과가 없습니다</p>
-      <p className="result-guide">Enter 다음 글 · Tab, Enter 처음부터 다시</p>
+      <ResultGuide canOpenList={canOpenList} />
     </section>
   )
 }
@@ -543,11 +628,13 @@ function Result({
   result,
   wpm,
   frequent,
+  canOpenList,
 }: {
   result: AttemptResult
   /** 영어 결과에만 있다. */
   wpm?: number
   frequent: readonly JamoCount[]
+  canOpenList: boolean
 }) {
   const { frequentTitle } = resultViewOf(result.language)
   return (
@@ -574,7 +661,16 @@ function Result({
           </section>
         )}
       </div>
-      <p className="result-guide">Enter 다음 글 · Tab, Enter 처음부터 다시</p>
+      <ResultGuide canOpenList={canOpenList} />
     </section>
+  )
+}
+
+/** 결과 아래의 키 안내. 글 목록을 열 길이 있을 때만 Esc 글 목록을 덧붙인다. */
+function ResultGuide({ canOpenList }: { canOpenList: boolean }) {
+  return (
+    <p className="result-guide">
+      Enter 다음 글 · Tab, Enter 처음부터 다시{canOpenList && ' · Esc 글 목록'}
+    </p>
   )
 }
