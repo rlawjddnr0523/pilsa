@@ -307,6 +307,9 @@ export function Practice({
     0,
     lines.findIndex(([, end]) => attempt.cursor < end),
   )
+  // 진행률은 원문 전체 글자 가운데 커서 앞 글자의 비율이다. 고친 글자는 보지 않고 커서 위치만 본다.
+  const progress =
+    attempt.chars.length === 0 ? 0 : Math.floor((attempt.cursor / attempt.chars.length) * 100)
   const shown = visibleLines(
     attempt.cursor >= source.length ? lines.length - 1 : cursorLine,
     lines.length,
@@ -550,7 +553,18 @@ export function Practice({
             })}
           </div>
         </div>
+        <div
+          className="progress-bar"
+          role="progressbar"
+          aria-label="진행"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={progress}
+        >
+          <div className="progress-bar-fill" style={{ width: `${progress}%` }} />
+        </div>
         <StatusBar
+          progress={progress}
           result={result}
           showsPauseKey={!finished && !coarse}
           actions={!finished ? touchActions || undefined : undefined}

@@ -28,6 +28,12 @@
   font-variant-numeric: tabular-nums;
 }
 
+.status-bar-progress-value {
+  font-weight: 600;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
 .status-bar-key {
   margin-left: auto;
 }
@@ -42,5 +48,10 @@
 
   .status-bar dl {
     gap: 0.75rem;
+  }
+
+  /* "진행 N%"가 중간에서 줄바꿈되지 않게 한다. */
+  .status-bar-progress {
+    white-space: nowrap;
   }
 }

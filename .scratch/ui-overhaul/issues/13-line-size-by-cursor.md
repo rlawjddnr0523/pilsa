@@ -16,3 +16,8 @@ Status: 에이전트-준비
 - [ ] Testing Library로 커서 줄과 나머지 줄의 표시를 검사하고, E2E로 줄이 다시 나뉘지 않는지 본다
 
 ## Comments
+
+### #12 구현 메모 (진행 막대)
+- `Practice.tsx`의 `.sheet` 안에서 `.sheet-body` 다음, `StatusBar` 앞에 `.progress-bar`(`role="progressbar"`)를 둔다. 높이 4px이라 줄 크기를 바꾸는 `.sheet-body`/`.source` 규칙과 겹치지 않는다.
+- 상태 막대에 `진행 N%` 칸(`.status-bar-progress`, `dl` 밖)이 늘었다. 좁은 화면에서 `flex-wrap`으로 내려갈 수 있으니 상태 막대 폭 계산을 건드릴 때 유의한다.
+- `Practice.tsx`에 `progress`(커서/전체 글자 내림 정수)가 생겼다.

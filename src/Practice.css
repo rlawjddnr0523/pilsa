@@ -11,6 +11,17 @@
   overflow: hidden;
 }
 
+/* 진행 막대. 글 틀과 상태 막대 사이의 얇은 막대. 채움은 강조색, 빈 곳은 나눔선 색이다. */
+.progress-bar {
+  height: 4px;
+  background: var(--line);
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: var(--accent);
+}
+
 /* 글 틀의 안쪽 여백. 원문 폭을 재는 .source에는 여백을 두지 않아 잰 폭이 곧 글이 들어가는 폭이다. */
 .sheet-body {
   padding: 1.5rem 2rem 0.75rem;

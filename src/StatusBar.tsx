@@ -11,8 +11,11 @@ export function StatusBar({
   result,
   showsPauseKey,
   actions,
+  progress,
 }: {
   result: AttemptResult
+  /** 원문 전체 글자 가운데 커서 앞 글자의 비율을 내린 정수 퍼센트(0~100) */
+  progress: number
   showsPauseKey: boolean
   actions?: ReactNode
 }) {
@@ -32,6 +35,9 @@ export function StatusBar({
           <dd>{formatTypingTime(result.typingMs)}</dd>
         </div>
       </dl>
+      <span className="status-bar-progress">
+        진행 <span className="status-bar-progress-value">{progress}%</span>
+      </span>
       {showsPauseKey && (
         <span className="status-bar-key">
           <kbd>Esc</kbd> <span>일시정지</span>

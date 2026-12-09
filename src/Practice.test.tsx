@@ -1134,3 +1134,52 @@ test('한국어 글에는 줄 번호가 없다', () => {
 
   expect(document.querySelector('[data-line-number]')).toBeNull()
 })
+
+describe('진행 막대', () => {
+  const bar = () => screen.getByRole('progressbar', { name: '진행' })
+  const progressText = () =>
+    screen.getByRole('region', { name: '상태 막대' }).querySelector('.status-bar-progress-value')
+      ?.textContent
+
+  test('커서 앞 글자 비율을 정수 %로 보이고 접근성 값도 같다', () => {
+    const { type } = setup()
+
+    expect(bar().getAttribute('aria-valuemin')).toBe('0')
+    expect(bar().getAttribute('aria-valuemax')).toBe('100')
+    expect(bar().getAttribute('aria-valuenow')).toBe('0')
+    expect(progressText()).toBe('0%')
+
+    type('죽') // 6글자 중 1글자
+    expect(bar().getAttribute('aria-valuenow')).toBe('16')
+    expect(progressText()).toBe('16%')
+    expect(within(screen.getByRole('region', { name: '상태 막대' })).getByText('진행')).toBeDefined()
+  })
+
+  test('틀리게 쳐도 커서 위치만 본다', () => {
+    const { type } = setup()
+
+    type('죽')
+    type('을')
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('33')
+  })
+
+  test('다 치면 결과 화면에서도 100%로 남는다', () => {
+    const { type } = setup()
+
+    type('죽는 날까지')
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('100')
+    expect(progressText()).toBe('100%')
+  })
+
+  test('그만두면 그만둔 자리에 남는다', () => {
+    const { type, input } = setup()
+
+    type('죽는')
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /그만두기/ }))
+
+    expect(bar().getAttribute('aria-valuenow')).toBe('33')
+  })
+})
