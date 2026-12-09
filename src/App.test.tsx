@@ -175,7 +175,7 @@ function startRandom() {
   fireEvent.click(screen.getByRole('button', { name: '아무 글이나 시작' }))
 }
 
-test('영어의 무작위로 시작은 영어 글에서 고르고, 입력을 시작한 영어 글은 뺀다', () => {
+test('영어의 아무 글이나 시작은 영어 글에서 고르고, 입력을 시작한 영어 글은 뺀다', () => {
   render(<App random={() => 0} />)
   chooseLanguage('영어')
   startRandom()

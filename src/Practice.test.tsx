@@ -625,7 +625,7 @@ describe('영어 글', () => {
     expect(resultValue('시간')).toBe('0:03')
   })
 
-  test('치는 동안의 실시간 지표에는 WPM이 없다', () => {
+  test('치는 동안의 상태 막대에는 WPM이 없다', () => {
     const { type, advance } = setupEnglish()
 
     type('H')

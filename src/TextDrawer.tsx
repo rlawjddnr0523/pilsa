@@ -28,7 +28,7 @@ export function TextDrawer({ onClose, children }: { onClose: () => void; childre
       onClose()
     } else if (event.key === 'Tab') {
       trapTab(event, panelRef.current!)
-    } else if (hasModifier(event)) {
+    } else if (hasAnyModifier(event)) {
       return
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       // 라디오(C/Java)의 ↑↓ 기본 동작은 고른 언어를 바꾸므로 막는다. ↑↓는 줄만 옮긴다.
@@ -67,7 +67,7 @@ export function TextDrawer({ onClose, children }: { onClose: () => void; childre
 }
 
 /** Cmd, Ctrl, Alt, Shift와 함께 누른 키인지. 그런 화살표와 Enter는 서랍이 받지 않는다. */
-function hasModifier(event: KeyboardEvent): boolean {
+function hasAnyModifier(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey || event.altKey || event.shiftKey
 }
 

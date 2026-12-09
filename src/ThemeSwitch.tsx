@@ -7,6 +7,7 @@ import {
   watchSystemTheme,
   type Theme,
 } from './theme'
+import { themeSwitchLabel } from './theme-switch-label'
 import './ThemeSwitch.css'
 
 /**
@@ -38,7 +39,7 @@ export function ThemeSwitch() {
       className="theme-switch"
       // 판의 키 처리(Practice)가 막지 않아 키보드로 누를 수 있는 단추다.
       data-key-activatable=""
-      aria-label={`${other === 'light' ? '밝은' : '어두운'} 테마로 바꾸기`}
+      aria-label={themeSwitchLabel(other)}
       onClick={choose}
     >
       {other === 'light' ? <SunIcon /> : <MoonIcon />}

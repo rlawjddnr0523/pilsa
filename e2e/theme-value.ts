@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test'
+import { themeSwitchLabel } from '../src/theme-switch-label'
 
 /**
  * 지금 테마의 색 값(src/theme.css의 CSS 변수)을 브라우저가 계산한 모양(rgb(…) 또는 rgba(…))으로 읽는다.
@@ -20,6 +21,6 @@ export function themeColor(page: Page, variable: `--${string}`): Promise<string>
  * 스위치 이름은 바뀔 테마를 알려 주므로(어두운 테마일 때 "밝은 테마로 바꾸기") 그 이름의 단추가 있을 때만 누른다.
  */
 export async function chooseTheme(page: Page, theme: 'light' | 'dark') {
-  const toggle = page.getByRole('button', { name: `${theme === 'light' ? '밝은' : '어두운'} 테마로 바꾸기` })
+  const toggle = page.getByRole('button', { name: themeSwitchLabel(theme) })
   if (await toggle.count()) await toggle.click()
 }

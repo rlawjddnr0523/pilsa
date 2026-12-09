@@ -200,7 +200,7 @@ describe('손가락 화면(pointer: coarse)', () => {
     expect(resultRegion().getByRole('button', { name: '처음부터 다시' })).toBeDefined()
   })
 
-  test('글 목록 서랍이 덮고 있는 동안 버튼은 판을 건드리지 않는다', () => {
+  test('글 목록 서랍이 덮고 있는 동안 버튼은 연습 글을 건드리지 않는다', () => {
     const { type } = setup({ covered: true })
     type('죽') // 덮여 있어 판 입력이 아니다
 
@@ -214,7 +214,7 @@ describe('손가락 화면(pointer: coarse)', () => {
     expect(restart).toHaveProperty('disabled', true)
   })
 
-  test('서랍이 덮은 결과 화면에서도 버튼은 판을 건드리지 않는다', () => {
+  test('서랍이 덮은 결과 화면에서도 버튼은 연습 글을 건드리지 않는다', () => {
     const onNext = vi.fn()
     const view = render(<Practice source={SOURCE} clock={clock} onNext={onNext} />)
     fireEvent.input(within(view.container).getByLabelText('연습 입력'), {

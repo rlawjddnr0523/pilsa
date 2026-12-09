@@ -205,8 +205,8 @@ interface PracticeProps {
   /** 판의 첫 유효 입력이 들어온 뒤 불린다. 여러 번 불려도 문제없어야 한다. */
   readonly onStart?: () => void
   /**
-   * 판이 글 목록 서랍에 덮여 있는지. 덮여 있는 동안은 판 입력을 받지 않는다.
-   * 연습 입력에 초점을 두지 않고, 키와 클릭을 판의 것으로 받지 않는다.
+   * 연습 글이 글 목록 서랍에 덮여 있는지. 덮여 있는 동안은 판 입력을 받지 않는다.
+   * 연습 입력에 초점을 두지 않고, 키와 클릭을 연습 글의 것으로 받지 않는다.
    */
   readonly covered?: boolean
   /**
@@ -261,7 +261,8 @@ export function Practice({
   const onOpenListRef = useRef(onOpenList)
   // Esc 메뉴에서 골라진 항목의 위치. 메뉴를 열 때마다 이어 하기(0)로 돌아간다.
   const [selected, setSelected] = useState(0)
-  const menuItems = menuItemsOf(onOpenList !== undefined)
+  const canOpenList = onOpenList !== undefined
+  const menuItems = menuItemsOf(canOpenList)
   const menuId = useId()
   const menuItemsRef = useRef(menuItems)
   const selectedRef = useRef(selected)
@@ -274,7 +275,7 @@ export function Practice({
     menuItemsRef.current = menuItems
     selectedRef.current = selected
   })
-  // 서랍을 열어 달라고 한 판이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 입력란으로 초점을 돌린다.
+  // 서랍을 열어 달라고 한 연습 글이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 입력란으로 초점을 돌린다.
   const openedListRef = useRef(covered && listOpenedHere)
   useEffect(() => {
     if (covered || !openedListRef.current) return
@@ -318,21 +319,21 @@ export function Practice({
     onOpenListRef.current?.()
   }
 
+  // 아래 세 핸들러는 TouchActions의 단추로만 불리고, 서랍이 덮고 있는 동안(covered) 그 단추는 disabled라 눌리지 않는다.
+  // 그래서 여기서는 covered를 다시 검사하지 않는다.
   /** 손가락 화면의 일시정지 버튼. Esc처럼 메뉴를 연다. 메뉴를 새로 열 때는 이어 하기가 골라져 있다. */
   function openMenuByTouch() {
-    if (covered) return
     if (!menuOpen) setSelected(0)
     dispatch({ type: 'openMenu', at: clock.now() })
   }
   /** 손가락 화면의 처음부터(다시) 버튼. Esc 메뉴의 "처음부터 다시"와 Tab, Enter와 같다. */
   function restartByTouch() {
-    if (covered) return
     dispatch({ type: 'restart', at: clock.now() })
     inputRef.current?.focus()
   }
   /** 손가락 화면의 다음 글 버튼. 결과 화면의 Enter와 같다. */
   function nextByTouch() {
-    if (!covered) onNext?.()
+    onNext?.()
   }
   const touchActions = coarse && (
     <TouchActions
@@ -425,7 +426,7 @@ export function Practice({
       const afterTab = tabPressed
       tabPressed = false
       // Cmd, Ctrl, Alt와 함께 누른 키는 단축키로 받지 않고 브라우저에 넘긴다.
-      const shortcut = hasModifier(event) ? '' : event.key
+      const shortcut = hasShortcutModifier(event) ? '' : event.key
       // 조합 중 글자를 확정하는 Enter는 입력기의 키다. 단축키로 받지 않는다.
       const enter = shortcut === 'Enter' && !isImeKey(event) && !typedEnter
       if (shortcut === 'Tab') {
@@ -630,18 +631,18 @@ export function Practice({
                 : undefined
             }
             frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
-            canOpenList={onOpenList !== undefined}
+            canOpenList={canOpenList}
             touchActions={touchActions}
           />
         ) : (
-          <EmptyResult canOpenList={onOpenList !== undefined} touchActions={touchActions} />
+          <EmptyResult canOpenList={canOpenList} touchActions={touchActions} />
         ))}
     </div>
   )
 }
 
 /** Cmd, Ctrl, Alt와 함께 누른 키인지. 그런 키는 브라우저에 넘긴다. */
-function hasModifier(event: KeyboardEvent): boolean {
+function hasShortcutModifier(event: KeyboardEvent): boolean {
   return event.metaKey || event.ctrlKey || event.altKey
 }
 
@@ -723,7 +724,7 @@ function EmptyResult({
   return (
     <section className="result" aria-label="결과">
       <p>친 글자가 없어 결과가 없습니다</p>
-      {touchActions || <ResultGuide canOpenList={canOpenList} />}
+      <ResultFooter canOpenList={canOpenList} touchActions={touchActions} />
     </section>
   )
 }
@@ -769,9 +770,20 @@ function Result({
           </section>
         )}
       </div>
-      {touchActions || <ResultGuide canOpenList={canOpenList} />}
+      <ResultFooter canOpenList={canOpenList} touchActions={touchActions} />
     </section>
   )
+}
+
+/** 결과 아래. 손가락 화면이면 버튼 줄, 아니면 키 안내다. */
+function ResultFooter({
+  canOpenList,
+  touchActions,
+}: {
+  canOpenList: boolean
+  touchActions: React.ReactNode
+}) {
+  return touchActions || <ResultGuide canOpenList={canOpenList} />
 }
 
 /** 결과 아래의 키 안내. 글 목록을 열 길이 있을 때만 Esc 글 목록을 덧붙인다. */
