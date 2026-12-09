@@ -16,6 +16,11 @@ function isSyllable(char: string): boolean {
   return code !== undefined && code >= FIRST_SYLLABLE && code <= LAST_SYLLABLE
 }
 
+/** 한글 호환 자모(ㄱ–ㅣ, 옛 자모 포함) 하나이면 참이다. */
+export function isJamo(char: string): boolean {
+  return /^[\u3131-\u318E]$/u.test(char)
+}
+
 /** 음절 하나를 [초성, 중성, 종성?]으로 나눈다. 음절이 아닌 글자는 [그 글자]다. */
 export function toJamo(char: string): string[] {
   if (!isSyllable(char)) return [char]
