@@ -1,0 +1,54 @@
+/* 손가락 화면 버튼 줄. 키 안내가 있던 자리(상태 막대 오른쪽, 결과 아래)에 놓인다. */
+.touch-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+/* 누르는 곳은 44px 이상이다. 위쪽 막대 단추, 메뉴 단추와 같은 식구다: 얇은 테두리, 둥근 모서리, 면 색. */
+.touch-actions button {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.touch-actions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* 상태 막대 안에서는 지표 오른쪽 끝에 붙는다. */
+.status-bar .touch-actions {
+  margin-left: auto;
+}
+
+/* 결과 아래에서는 키 안내 자리라 글 틀 폭 안에 놓인다. */
+.result > .touch-actions {
+  margin-top: 1rem;
+}
+
+@media (max-width: 640px) {
+  .touch-actions {
+    gap: 0.375rem;
+  }
+
+  .touch-actions button {
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+  }
+}
+
+/* 손가락 화면에서 코드 글을 열면 글 틀 위에 놓이는 안내. 틀림 색이 아니라 강조색 테두리의 알림 표지다. */
+.touch-code-notice {
+  margin: 0 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  font-size: 0.875rem;
+  color: var(--text);
+}

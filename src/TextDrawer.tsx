@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useCoarsePointer } from './pointer'
 import './TextDrawer.css'
 
 /**
@@ -7,12 +8,14 @@ import './TextDrawer.css'
  * 열리면 초점을 서랍 안의 첫 조작으로 옮기고, 열려 있는 동안 Tab은 서랍 안에서만 돈다.
  * ↑↓는 줄(data-drawer-row를 붙인 곳: 언어 탭 줄, C/Java 줄, 아무 글이나 시작, 글 카드) 사이를 한 칸씩 옮기고
  * 끝에서 멈춘다. 줄 안의 ←→는 그 줄이 맡는다. 서랍 안 버튼의 Enter는 그 버튼을 누른다.
+ * 서랍 아래의 키 안내는 손가락 화면(`pointer: coarse`)에서 숨긴다.
  * Esc, 덮개 누르기, 닫기 버튼은 onClose를 부른다. 닫힌 뒤 초점을 어디로 보낼지는 부르는 쪽이 정한다.
  */
 export function TextDrawer({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const headingId = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const bodyRef = useRef<HTMLDivElement>(null)
+  const coarse = useCoarsePointer()
 
   useEffect(() => {
     const [first] = tabbablesIn(bodyRef.current!)
@@ -51,11 +54,13 @@ export function TextDrawer({ onClose, children }: { onClose: () => void; childre
         <div ref={bodyRef} className="text-drawer-body">
           {children}
         </div>
-        <p className="text-drawer-guide">
-          <kbd aria-label="왼쪽">←</kbd>
-          <kbd aria-label="오른쪽">→</kbd> 언어 · <kbd aria-label="위">↑</kbd>
-          <kbd aria-label="아래">↓</kbd> 고르기 · <kbd>Enter</kbd> 시작
-        </p>
+        {!coarse && (
+          <p className="text-drawer-guide">
+            <kbd aria-label="왼쪽">←</kbd>
+            <kbd aria-label="오른쪽">→</kbd> 언어 · <kbd aria-label="위">↑</kbd>
+            <kbd aria-label="아래">↓</kbd> 고르기 · <kbd>Enter</kbd> 시작
+          </p>
+        )}
       </div>
     </dialog>
   )

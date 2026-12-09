@@ -25,8 +25,10 @@ import {
 } from './line-break'
 import './Practice.css'
 import './Result.css'
+import { useCoarsePointer } from './pointer'
 import { StatusBar } from './StatusBar'
 import { syntaxColors } from './syntax-colors'
+import { TouchActions } from './TouchActions'
 import {
   checkIdle,
   initialTimer,
@@ -101,6 +103,8 @@ type Action =
   | { readonly type: 'pause'; readonly reason: PauseReason; readonly at: number }
   /** Esc: 메뉴가 열려 있으면 이어 하고, 아니면 일시정지하며 메뉴를 연다. */
   | { readonly type: 'escape'; readonly at: number }
+  /** 손가락 화면의 일시정지 버튼: 이미 메뉴가 열려 있으면 그대로 두고, 아니면 일시정지하며 메뉴를 연다. */
+  | { readonly type: 'openMenu'; readonly at: number }
   | { readonly type: 'resume'; readonly at: number }
   | { readonly type: 'restart'; readonly at: number }
   | { readonly type: 'quit'; readonly at: number }
@@ -133,6 +137,12 @@ function reduce(state: PracticeState, action: Action): PracticeState {
       return {
         ...state,
         timer: timer.pause?.reason === 'menu' ? resume(timer, now) : pause(timer, 'menu', now),
+        now,
+      }
+    case 'openMenu':
+      return {
+        ...state,
+        timer: timer.pause?.reason === 'menu' ? timer : pause(timer, 'menu', now),
         now,
       }
     case 'resume':
@@ -227,6 +237,7 @@ export function Practice({
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  const coarse = useCoarsePointer()
   const [state, dispatch] = useReducer(reduce, source, (text) => start(text, language, clock.now()))
   const { attempt, timer, now } = state
   const finished = timer.stoppedAt !== null
@@ -299,6 +310,39 @@ export function Practice({
     openedListRef.current = true
     onOpenListRef.current?.()
   }
+
+  /** 손가락 화면의 일시정지 버튼. Esc처럼 메뉴를 연다. 메뉴를 새로 열 때는 이어 하기가 골라져 있다. */
+  function openMenuByTouch() {
+    if (covered) return
+    if (!menuOpen) setSelected(0)
+    dispatch({ type: 'openMenu', at: clock.now() })
+  }
+  /** 손가락 화면의 처음부터(다시) 버튼. Esc 메뉴의 "처음부터 다시"와 Tab, Enter와 같다. */
+  function restartByTouch() {
+    if (covered) return
+    dispatch({ type: 'restart', at: clock.now() })
+    inputRef.current?.focus()
+  }
+  /** 손가락 화면의 다음 글 버튼. 결과 화면의 Enter와 같다. */
+  function nextByTouch() {
+    if (!covered) onNext?.()
+  }
+  const touchActions = coarse && (
+    <TouchActions
+      disabled={covered}
+      actions={
+        finished
+          ? [
+              { label: '다음 글', onPress: nextByTouch },
+              { label: '처음부터 다시', onPress: restartByTouch },
+            ]
+          : [
+              { label: '일시정지', onPress: openMenuByTouch },
+              { label: '처음부터', onPress: restartByTouch },
+            ]
+      }
+    />
+  )
 
   function onMenu(action: MenuAction) {
     if (action === 'list') {
@@ -452,6 +496,9 @@ export function Practice({
 
   return (
     <div className="practice" data-paused={paused ? '' : undefined}>
+      {coarse && code && (
+        <p className="touch-code-notice">코드 연습은 실제 키보드에서 하세요</p>
+      )}
       <div className="sheet">
         <div className="sheet-body">
           <div ref={sourceRef} className="source" data-code={code ? '' : undefined}>
@@ -492,7 +539,11 @@ export function Practice({
             })}
           </div>
         </div>
-        <StatusBar result={result} showsPauseKey={!finished} />
+        <StatusBar
+          result={result}
+          showsPauseKey={!finished && !coarse}
+          actions={!finished ? touchActions || undefined : undefined}
+        />
       </div>
       {/* 글자 너비를 재는 보이지 않는 견본. 원문과 같은 글꼴로 그린다. */}
       <span ref={probeRef} className="probe" aria-hidden="true">
@@ -546,10 +597,12 @@ export function Practice({
                   </button>
                 ))}
               </div>
-              <p className="pause-menu-guide">
-                <kbd aria-label="왼쪽">←</kbd>
-                <kbd aria-label="오른쪽">→</kbd> 고르기 · <kbd>Enter</kbd> 실행
-              </p>
+              {!coarse && (
+                <p className="pause-menu-guide">
+                  <kbd aria-label="왼쪽">←</kbd>
+                  <kbd aria-label="오른쪽">→</kbd> 고르기 · <kbd>Enter</kbd> 실행
+                </p>
+              )}
             </>
           )}
         </div>
@@ -565,9 +618,10 @@ export function Practice({
             }
             frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
             canOpenList={onOpenList !== undefined}
+            touchActions={touchActions}
           />
         ) : (
-          <EmptyResult canOpenList={onOpenList !== undefined} />
+          <EmptyResult canOpenList={onOpenList !== undefined} touchActions={touchActions} />
         ))}
     </div>
   )
@@ -646,11 +700,17 @@ function jamoLabel(jamo: string): string {
 }
 
 /** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */
-function EmptyResult({ canOpenList }: { canOpenList: boolean }) {
+function EmptyResult({
+  canOpenList,
+  touchActions,
+}: {
+  canOpenList: boolean
+  touchActions: React.ReactNode
+}) {
   return (
     <section className="result" aria-label="결과">
       <p>친 글자가 없어 결과가 없습니다</p>
-      <ResultGuide canOpenList={canOpenList} />
+      {touchActions || <ResultGuide canOpenList={canOpenList} />}
     </section>
   )
 }
@@ -661,12 +721,15 @@ function Result({
   wpm,
   frequent,
   canOpenList,
+  touchActions,
 }: {
   result: AttemptResult
   /** 영어 결과에만 있다. */
   wpm?: number
   frequent: readonly JamoCount[]
   canOpenList: boolean
+  /** 손가락 화면이면 키 안내 자리에 놓을 버튼 줄. 아니면 거짓이다. */
+  touchActions: React.ReactNode
 }) {
   const { frequentTitle } = resultViewOf(result.language)
   return (
@@ -693,7 +756,7 @@ function Result({
           </section>
         )}
       </div>
-      <ResultGuide canOpenList={canOpenList} />
+      {touchActions || <ResultGuide canOpenList={canOpenList} />}
     </section>
   )
 }
