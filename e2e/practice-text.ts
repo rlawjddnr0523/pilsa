@@ -14,6 +14,11 @@ export async function startWithText(page: Page, text: string, lang?: string) {
   const params = new URLSearchParams({ text })
   if (lang) params.set('lang', lang)
   await page.goto(`/?${params}`)
+  // 웹폰트가 로드되면 글자 너비를 다시 재어 줄이 다시 나뉜다. 줄을 읽기 전에 그 결과가 그려질 때까지 기다린다.
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+  })
 }
 
 /** 페이지를 열고 고정 원문(practiceText)으로 판을 시작한다. */

@@ -2,7 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startWithText } from './practice-text'
 import { chooseTheme, themeColor } from './theme-value'
 
-// 치는 줄만 크게: 커서 줄만 원래 크기, 나머지 줄은 85% 크기로 흐리게. 줄 나눔과 줄 높이는 그대로다.
+// 치는 줄만 크게: 커서 줄만 원래 크기, 나머지 줄은 85% 크기다. 색은 그대로다. 줄 나눔과 줄 높이도 그대로다.
 
 const text = Array.from({ length: 12 }, () => 'lorem ipsum dolor sit amet').join(' ')
 
@@ -79,24 +79,26 @@ for (const viewport of [
 }
 
 for (const theme of ['dark', 'light'] as const) {
-  test(`${theme} 테마에서 흐린 줄의 글자 대비가 4.5:1 이상이고 틀린 글자 색은 그대로다`, async ({
+  test(`${theme} 테마에서 작은 줄의 글자 대비가 4.5:1 이상이고 색은 그대로다`, async ({
     page,
   }) => {
     await open(page)
     await chooseTheme(page, theme)
-    const first = (await lines(page).first().textContent())!
+    const [first, second] = await lines(page).allTextContents()
 
-    // 첫 글자는 틀리고 나머지는 맞게 쳐서 첫 줄을 다 친 줄로 만든다.
-    await page.keyboard.type(`x${first.slice(1)}`)
+    // 첫 글자는 틀리고 나머지는 맞게 쳐서 첫 줄을 다 친 줄로 만들고, 둘째 줄(커서 줄)도 한 글자 맞게 친다.
+    await page.keyboard.type(`x${first!.slice(1)}${second![0]}`)
     await expect(lines(page).nth(1)).toHaveAttribute('data-current', /.*/)
 
     const surface = await page.locator('.sheet').evaluate((el) => getComputedStyle(el).backgroundColor)
     const incorrect = page.locator('.line:not([data-current]) .char[data-state="incorrect"]').first()
     const done = page.locator('.line:not([data-current]) .char[data-state="correct"]').first()
+    const doneInCurrent = page.locator('.line[data-current] .char[data-state="correct"]').first()
     const pending = page.locator('.line:not([data-current]) .char[data-state="pending"]').first()
 
-    // 다 친 줄의 맞은 글자는 현재 줄(--text)보다 흐리지만 읽힌다.
-    expect(await colorOf(done)).not.toBe(await themeColor(page, '--text'))
+    // 다 친 줄의 맞은 글자는 커서 줄의 맞은 글자와 색이 같고(흐리게 하지 않는다) 읽힌다.
+    expect(await colorOf(done)).toBe(await colorOf(doneInCurrent))
+    expect(await colorOf(done)).toBe(await themeColor(page, '--text'))
     expect(contrast(await colorOf(done), surface)).toBeGreaterThanOrEqual(4.5)
     // 칠 줄의 안 친 글자
     expect(contrast(await colorOf(pending), surface)).toBeGreaterThanOrEqual(4.5)

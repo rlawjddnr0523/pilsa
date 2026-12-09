@@ -48,11 +48,11 @@
 }
 
 /*
- * 한국어와 영어 글은 커서가 있는 줄(data-current)만 원래 크기이고, 다 친 줄과 칠 줄은 85% 크기로 흐리게 그린다.
+ * 한국어와 영어 글은 커서가 있는 줄(data-current)만 원래 크기이고, 다 친 줄과 칠 줄은 85% 크기로 그린다.
+ * 색은 바꾸지 않는다: 다 친 줄은 친 글자 색 그대로이고, 칠 줄은 이미 흐린 안 친 글자 색이라 크기만 줄인다.
  * 줄 나눔은 원래 크기(.probe)로 재므로, 작은 줄은 더 좁아질 뿐 다시 나뉘지 않는다.
  * 줄 상자 높이는 .source의 line-height(길이 2.4em)를 물려받아 같다. 그래서 커서가 줄을 넘어가거나 크기가 바뀌는 중에도 위아래가 흔들리지 않는다.
  * 틀린 글자 위의 작은 글씨(.typed)는 줄 크기를 따른다.
- * 흐린 색은 글 틀 면 위에서 4.5:1 이상이다(맞게 친 글자는 글자 색에 면 색을 30% 섞는다. 안 친 글자와 틀린 글자 색은 그대로다).
  */
 .source:not([data-code]) .line {
   transition: font-size 0.15s ease;
@@ -60,10 +60,6 @@
 
 .source:not([data-code]) .line:not([data-current]) {
   font-size: 0.85em;
-}
-
-.source:not([data-code]) .line:not([data-current]) .char[data-state='correct'] {
-  color: color-mix(in srgb, var(--text) 70%, var(--surface));
 }
 
 @media (prefers-reduced-motion: reduce) {
