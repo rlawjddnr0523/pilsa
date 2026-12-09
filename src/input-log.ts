@@ -102,7 +102,9 @@ export function startInputLog(doc: Document = document): () => void {
     placeAboveKeyboard()
   }
 
-  // 붙잡기 단계에서 처리 전 글을 읽고, 앱의 처리기가 돈 뒤 문서까지 올라온 단계에서 적는다.
+  // 붙잡기 단계에서 처리 전 글을 읽고, 문서까지 올라온 단계에서 적는다. 입력란에 붙은 처리기(입력 어댑터)는
+  // 이미 돌았으므로 그 '막음'과 바뀐 글은 보인다. 문서에 붙은 처리기(연습 화면의 Tab, 메뉴의 Enter 등)는
+  // 붙인 순서에 따라 이 기록 뒤에 돌 수 있어, 그런 처리기가 막은 키는 '막음'이 빠질 수 있다.
   for (const type of EVENT_TYPES) {
     doc.addEventListener(type, onCapture, true)
     doc.addEventListener(type, onBubble)

@@ -15,8 +15,15 @@ import type { AttemptInput } from './attempt'
 import { isJamo } from './hangul'
 import { isHangul } from './script'
 
-// 조합 밖에서 입력란의 글을 바꾸는 편집 가운데 판 입력으로 읽는 것
-const TEXT_EDITS = new Set(['insertText', 'insertReplacementText', 'deleteContentBackward'])
+// 조합 밖에서 입력란의 글을 바꾸는 편집 가운데 판 입력으로 읽는 것.
+// deleteWordBackward는 남겨 둔 낱말을 단어째 지운다(macOS 하드웨어 키보드의 Option+Backspace 등).
+// 입력란이 비어 있으면 Backspace keydown을 막으므로 컴퓨터 키보드에서는 오지 않는다.
+const TEXT_EDITS = new Set([
+  'insertText',
+  'insertReplacementText',
+  'deleteContentBackward',
+  'deleteWordBackward',
+])
 
 export interface InputAdapterOptions {
   /**
@@ -48,10 +55,10 @@ export function attachInputAdapter(
 
   let composing = false
   let composingText = ''
-  // 조합 이벤트 없이 합치는 키보드(iOS 한국어)가 고치고 있는, 입력란에 남겨 둔 낱말은 committed + held다.
-  // committed는 판 쪽에 확정으로 알린 글자들, held는 조합 중 글자로 알린 마지막 한글 글자다.
+  // 조합 이벤트 없이 합치는 키보드(iOS 한국어)가 고치고 있는, 입력란에 남겨 둔 낱말은 confirmedInWord + held다.
+  // confirmedInWord는 판 쪽에 확정으로 알린 글자들, held는 조합 중 글자로 알린 마지막 한글 글자다.
   // 컴퓨터 키보드에서는 둘 다 늘 비어 있다.
-  let committed = ''
+  let confirmedInWord = ''
   let held = ''
   // 키보드가 입력란을 다 지웠는지. 같은 키로 바꾼 글을 바로 넣을 수 있으므로(ㅎ → 하, 자으 → 장)
   // 다음 keydown까지는 빈 입력란에 들어온 음절도 이 방법으로 읽는다.
@@ -64,9 +71,10 @@ export function attachInputAdapter(
   /** 남겨 둔 낱말을 내려놓는다. 조합 중 글자는 확정하고 입력란을 비운다. 키보드는 새 낱말을 시작한다. */
   function releaseWord() {
     if (held !== '') emit({ type: 'confirm', text: held })
-    if (committed !== '' || held !== '') input.value = ''
-    committed = ''
+    if (confirmedInWord !== '' || held !== '') input.value = ''
+    confirmedInWord = ''
     held = ''
+    wordTakenBack = false
   }
 
   /**
@@ -76,12 +84,12 @@ export function attachInputAdapter(
    * 모두 확정하고 입력란을 비운다. 남긴 낱말이 없을 때 들어온 한글 음절('가')은 조합 없이 확정된 글자다.
    */
   function readEdit() {
-    const before = Array.from(committed + held)
+    const before = Array.from(confirmedInWord + held)
     const now = Array.from(input.value)
     let same = 0
     while (same < before.length && same < now.length && before[same] === now[same]) same++
-    const kept = Math.min(same, Array.from(committed).length)
-    const removed = Array.from(committed).length - kept
+    const kept = Math.min(same, Array.from(confirmedInWord).length)
+    const removed = Array.from(confirmedInWord).length - kept
     const changed = now.slice(kept)
     const last = changed.at(-1)
     const inWord = before.length > 0 || wordTakenBack || (last !== undefined && isJamo(last))
@@ -99,11 +107,11 @@ export function attachInputAdapter(
 
     wordTakenBack = before.length > 0 && now.length === 0
     if (ends) {
-      committed = ''
+      confirmedInWord = ''
       held = ''
       input.value = ''
     } else {
-      committed = now.slice(0, now.length - (tail === '' ? 0 : 1)).join('')
+      confirmedInWord = now.slice(0, now.length - (tail === '' ? 0 : 1)).join('')
       held = tail
     }
   }
@@ -140,8 +148,9 @@ export function attachInputAdapter(
   function onCompositionStart() {
     // 남겨 둔 낱말 뒤에서 조합이 시작되면 그 낱말은 더 바뀌지 않는다. 입력란은 조합이 끝날 때 비운다.
     if (held !== '') emit({ type: 'confirm', text: held })
-    committed = ''
+    confirmedInWord = ''
     held = ''
+    wordTakenBack = false
     composing = true
     composingText = ''
     ignoringComposition = modifiedKey
@@ -174,7 +183,7 @@ export function attachInputAdapter(
     }
     // 그 밖에 조합 밖에서 바뀐 글은 이미 알린 글자이거나(Safari는 compositionend 뒤에 확정 글자를
     // 다시 넣는다) 판과 상관없는 편집이다. 입력란에는 조합 중 글자나 남겨 둔 낱말만 둔다.
-    input.value = committed + held
+    input.value = confirmedInWord + held
   }
 
   // 연습용 입력란에서는 붙여넣기를 막는다. 끌어다 놓기와 macOS의 Ctrl+Y(insertFromYank)처럼
