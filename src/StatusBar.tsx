@@ -4,7 +4,7 @@ import { formatPercent, formatTypingTime } from './metric-format'
 import './StatusBar.css'
 
 /**
- * 글 틀 아래쪽에 붙어 치는 동안의 누적 평균 타수, 정확도, 실제로 친 시간을 작게 보여 주는 줄.
+ * 글 틀 아래쪽에 붙어 치는 동안의 누적 평균 타수, 정확도, 실제로 친 시간, 진행률을 작게 보여 주는 줄.
  * showsPauseKey이면 오른쪽에 Esc 일시정지 안내를 둔다. 손가락 화면은 안내 대신 actions(버튼 줄)를 둔다.
  */
 export function StatusBar({

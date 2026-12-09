@@ -35,7 +35,8 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: 1.5rem;
-  line-height: 2.4;
+  /* 길이로 두어 줄이 물려받게 한다. 줄 글자 크기가 바뀌어도(.line의 전환 중에도) 줄 상자 높이는 2.4em 그대로다. */
+  line-height: 2.4em;
   white-space: pre;
   cursor: text;
   /* 항상 3줄 높이를 차지해 줄이 올라가도 화면이 흔들리지 않는다. */
@@ -49,18 +50,16 @@
 /*
  * 한국어와 영어 글은 커서가 있는 줄(data-current)만 원래 크기이고, 다 친 줄과 칠 줄은 85% 크기로 흐리게 그린다.
  * 줄 나눔은 원래 크기(.probe)로 재므로, 작은 줄은 더 좁아질 뿐 다시 나뉘지 않는다.
- * 줄 상자 높이는 같게(2.4em) 두어 커서가 줄을 넘어가도 위아래가 흔들리지 않는다. 틀린 글자 위의 작은 글씨(.typed)는 줄 크기를 따른다.
+ * 줄 상자 높이는 .source의 line-height(길이 2.4em)를 물려받아 같다. 그래서 커서가 줄을 넘어가거나 크기가 바뀌는 중에도 위아래가 흔들리지 않는다.
+ * 틀린 글자 위의 작은 글씨(.typed)는 줄 크기를 따른다.
  * 흐린 색은 글 틀 면 위에서 4.5:1 이상이다(맞게 친 글자는 글자 색에 면 색을 30% 섞는다. 안 친 글자와 틀린 글자 색은 그대로다).
  */
 .source:not([data-code]) .line {
-  transition:
-    font-size 0.15s ease,
-    color 0.15s ease;
+  transition: font-size 0.15s ease;
 }
 
 .source:not([data-code]) .line:not([data-current]) {
   font-size: 0.85em;
-  line-height: calc(2.4 / 0.85);
 }
 
 .source:not([data-code]) .line:not([data-current]) .char[data-state='correct'] {

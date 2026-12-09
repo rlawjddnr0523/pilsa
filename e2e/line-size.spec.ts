@@ -1,14 +1,25 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
 import { startWithText } from './practice-text'
 import { chooseTheme, themeColor } from './theme-value'
 
-// 치는 줄만 크게: 커서 줄만 원래 크기, 나머지 줄은 85% 크기로 흐리게. 줄 나눔은 그대로다.
+// 치는 줄만 크게: 커서 줄만 원래 크기, 나머지 줄은 85% 크기로 흐리게. 줄 나눔과 줄 높이는 그대로다.
 
 const text = Array.from({ length: 12 }, () => 'lorem ipsum dolor sit amet').join(' ')
 
 const lines = (page: Page) => page.locator('.line')
-const fontSizeOf = (line: ReturnType<Page['locator']>) =>
-  line.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+const fontSizeOf = (line: Locator) => line.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+const colorOf = (target: Locator) => target.evaluate((el) => getComputedStyle(el).color)
+
+/** WCAG 대비 */
+function contrast(foreground: string, background: string): number {
+  const channel = (c: number) => ((c /= 255) <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+  const relative = (rgb: string) => {
+    const [r, g, b] = rgb.match(/\d+/g)!.map(Number)
+    return 0.2126 * channel(r!) + 0.7152 * channel(g!) + 0.0722 * channel(b!)
+  }
+  const [a, b] = [relative(foreground), relative(background)].sort((x, y) => y - x)
+  return (a! + 0.05) / (b! + 0.05)
+}
 
 /** 페이지를 열고 연습 글을 눌러 입력란에 초점을 준다. */
 async function open(page: Page) {
@@ -32,61 +43,80 @@ for (const viewport of [
       expect(others / current).toBeCloseTo(0.85, 1)
     })
 
-    test('커서가 다음 줄로 넘어가도 줄이 다시 나뉘지 않고 줄 상자 높이도 같다', async ({ page }) => {
+    test('커서가 다음 줄로 넘어가도 줄이 다시 나뉘지 않고, 크기가 바뀌는 중에도 줄 높이가 같다', async ({
+      page,
+    }) => {
       await open(page)
       const before = await lines(page).allTextContents()
-      const heights = await lines(page).evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().height),
+      const heightsOf = () =>
+        lines(page).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().height))
+      const initial = await heightsOf()
+
+      await page.keyboard.type(before[0]!)
+      // 전환이 도는 동안 몇 프레임을 재서, 줄 높이가 한 번도 흔들리지 않았는지 본다.
+      const sampled = await page.evaluate(
+        () =>
+          new Promise<number[][]>((resolve) => {
+            const samples: number[][] = []
+            const sample = () => {
+              samples.push(
+                Array.from(document.querySelectorAll('.line'), (el) => el.getBoundingClientRect().height),
+              )
+              if (samples.length < 20) requestAnimationFrame(sample)
+              else resolve(samples)
+            }
+            sample()
+          }),
       )
-      const firstLine = before[0]!
 
-      await page.keyboard.type(firstLine)
-
-      // 커서가 둘째 줄로 넘어가면 현재 줄 표시도 옮겨진다. 보이는 줄 안에서 첫 줄의 글은 그대로다.
       await expect(lines(page).nth(1)).toHaveAttribute('data-current', '')
       expect(await lines(page).allTextContents()).toEqual(before)
-      const after = await lines(page).evaluateAll((els) =>
-        els.map((el) => el.getBoundingClientRect().height),
-      )
-      for (const [i, height] of after.entries()) expect(height).toBeCloseTo(heights[i]!, 0)
+      for (const heights of [...sampled, await heightsOf()]) {
+        for (const [i, height] of heights.entries()) expect(height).toBeCloseTo(initial[i]!, 0)
+      }
     })
   })
 }
 
-test('다 친 줄의 맞은 글자 색은 현재 줄보다 흐리고, 틀린 글자 색은 그대로다', async ({ page }) => {
-  await open(page)
-  const first = (await lines(page).first().textContent())!
+for (const theme of ['dark', 'light'] as const) {
+  test(`${theme} 테마에서 흐린 줄의 글자 대비가 4.5:1 이상이고 틀린 글자 색은 그대로다`, async ({
+    page,
+  }) => {
+    await open(page)
+    await chooseTheme(page, theme)
+    const first = (await lines(page).first().textContent())!
 
-  await page.keyboard.type(`x${first.slice(1)}`)
+    // 첫 글자는 틀리고 나머지는 맞게 쳐서 첫 줄을 다 친 줄로 만든다.
+    await page.keyboard.type(`x${first.slice(1)}`)
+    await expect(lines(page).nth(1)).toHaveAttribute('data-current', '')
 
-  const colorOf = (selector: string) =>
-    page.locator(selector).first().evaluate((el) => getComputedStyle(el).color)
-  expect(await colorOf('.line:not([data-current]) .char[data-state="incorrect"]')).toBe(
-    await themeColor(page, '--incorrect'),
-  )
-  expect(await colorOf('.line:not([data-current]) .char[data-state="correct"]')).not.toBe(
-    await themeColor(page, '--text'),
-  )
-  await expect(
-    page.locator('.line:not([data-current]) .char[data-state="incorrect"] .typed'),
-  ).toBeVisible()
-})
+    const surface = await page.locator('.sheet').evaluate((el) => getComputedStyle(el).backgroundColor)
+    const incorrect = page.locator('.line:not([data-current]) .char[data-state="incorrect"]').first()
+    const done = page.locator('.line:not([data-current]) .char[data-state="correct"]').first()
+    const pending = page.locator('.line:not([data-current]) .char[data-state="pending"]').first()
 
-test('밝은 테마에서도 같다', async ({ page }) => {
-  await open(page)
-  await chooseTheme(page, 'light')
-
-  const current = await fontSizeOf(page.locator('.line[data-current]'))
-  const others = await fontSizeOf(page.locator('.line:not([data-current])').first())
-  expect(others).toBeLessThan(current)
-})
+    // 다 친 줄의 맞은 글자는 현재 줄(--text)보다 흐리지만 읽힌다.
+    expect(await colorOf(done)).not.toBe(await themeColor(page, '--text'))
+    expect(contrast(await colorOf(done), surface)).toBeGreaterThanOrEqual(4.5)
+    // 칠 줄의 안 친 글자
+    expect(contrast(await colorOf(pending), surface)).toBeGreaterThanOrEqual(4.5)
+    // 틀린 글자는 색이 그대로이고 틀림 바탕 위에서 읽히며, 친 글자 작은 글씨도 보인다.
+    expect(await colorOf(incorrect)).toBe(await themeColor(page, '--incorrect'))
+    const incorrectBackground = await themeColor(page, '--incorrect-background')
+    const [r, g, b, a] = incorrectBackground.match(/[\d.]+/g)!.map(Number)
+    const [sr, sg, sb] = surface.match(/\d+/g)!.map(Number)
+    const blend = (c: number, s: number) => Math.round(c * (a ?? 1) + s * (1 - (a ?? 1)))
+    const face = `rgb(${blend(r!, sr!)}, ${blend(g!, sg!)}, ${blend(b!, sb!)})`
+    expect(contrast(await colorOf(incorrect), face)).toBeGreaterThanOrEqual(4.5)
+    await expect(incorrect.locator('.typed')).toBeVisible()
+  })
+}
 
 test('움직임 줄이기에서는 크기가 바로 바뀐다', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await open(page)
 
-  const duration = await page
-    .locator('.line')
+  const duration = await lines(page)
     .first()
     .evaluate((el) => getComputedStyle(el).transitionDuration)
   expect(parseFloat(duration)).toBe(0)
@@ -95,8 +125,6 @@ test('움직임 줄이기에서는 크기가 바로 바뀐다', async ({ page })
 test('코드 글은 줄 크기가 같다', async ({ page }) => {
   await startWithText(page, 'int a;\nint b;\nint c;', 'c')
 
-  const sizes = await lines(page).evaluateAll((els) =>
-    els.map((el) => getComputedStyle(el).fontSize),
-  )
+  const sizes = await lines(page).evaluateAll((els) => els.map((el) => getComputedStyle(el).fontSize))
   expect(new Set(sizes).size).toBe(1)
 })

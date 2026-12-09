@@ -1232,6 +1232,16 @@ describe('치는 줄만 크게', () => {
     expect(currentLines()).toEqual([lineEls().length - 1])
   })
 
+  test('한국어 글도 커서 줄에만 현재 줄 표시가 붙고 따라간다', () => {
+    const type = setupWords('ko', '가가가가 나나나나 다다다다 라라라라 마마마마 바바바바')
+
+    expect(currentLines()).toEqual([0])
+
+    type('가가가가 ')
+
+    expect(currentLines()).toEqual([1])
+  })
+
   test('코드 글에는 현재 줄 표시가 없다', () => {
     setupWords('c', 'int a;\nint b;')
 
