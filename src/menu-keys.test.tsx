@@ -497,3 +497,34 @@ describe('서랍에서 언어를 바꾸고 글 없이 닫을 때의 초점', () 
     expect(document.activeElement).toBe(button)
   })
 })
+
+describe('Esc 메뉴의 골라진 항목을 보조 기술에 알린다', () => {
+  const activeDescendant = () => {
+    const id = input().getAttribute('aria-activedescendant')
+    return id === null ? null : document.getElementById(id)?.textContent
+  }
+
+  test('메뉴가 열리면 연습 입력의 aria-activedescendant가 골라진 항목을 가리키고, ←→로 따라간다', () => {
+    render(<App random={() => 0} />)
+    expect(input().getAttribute('aria-activedescendant')).toBeNull()
+
+    openMenu()
+    expect(activeDescendant()).toBe('이어 하기')
+
+    key('ArrowRight')
+    expect(activeDescendant()).toBe('처음부터 다시')
+    key('ArrowLeft')
+    key('ArrowLeft')
+    expect(activeDescendant()).toBe('그만두기')
+  })
+
+  test('메뉴가 닫히면 aria-activedescendant도 사라진다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+
+    key('Enter') // 이어 하기
+
+    expect(menu()).toBeNull()
+    expect(input().getAttribute('aria-activedescendant')).toBeNull()
+  })
+})

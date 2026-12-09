@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useReducer, useRef, useState } from 'react'
 import {
   applyInput,
   correctCharCount,
@@ -262,6 +262,7 @@ export function Practice({
   // Esc 메뉴에서 골라진 항목의 위치. 메뉴를 열 때마다 이어 하기(0)로 돌아간다.
   const [selected, setSelected] = useState(0)
   const menuItems = menuItemsOf(onOpenList !== undefined)
+  const menuId = useId()
   const menuItemsRef = useRef(menuItems)
   const selectedRef = useRef(selected)
   useEffect(() => {
@@ -564,6 +565,8 @@ export function Practice({
         ref={inputRef}
         className="hidden-input"
         aria-label="연습 입력"
+        // 메뉴가 열려 있는 동안 초점은 이 입력란에 있으므로, 골라진 메뉴 항목을 보조 기술이 알 수 있게 가리킨다.
+        aria-activedescendant={menuOpen ? `${menuId}-${menuItems[selected]!.action}` : undefined}
         autoComplete="off"
         autoCorrect="off"
         autoCapitalize="off"
@@ -594,6 +597,7 @@ export function Practice({
                 {menuItems.map(({ action, label }, index) => (
                   <button
                     key={action}
+                    id={`${menuId}-${action}`}
                     type="button"
                     // 골라진 항목. 초점은 입력란에 있으므로 이 표시가 초점 테두리를 대신한다.
                     aria-current={index === selected ? 'true' : undefined}
