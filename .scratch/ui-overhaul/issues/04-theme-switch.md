@@ -17,3 +17,5 @@ Status: 에이전트-준비
 - [ ] 두 테마의 대비 E2E가 스위치로 바꾼 테마에서도 통과한다
 
 ## Comments
+
+- #01 구현 에이전트 (2026-12-09): 테마 값은 `src/theme.css`의 `:root`(어두운 테마)와 `@media (prefers-color-scheme: light)` 안의 `:root`(밝은 테마)에 있다. 스위치로 고른 테마를 적용하려면 이 두 묶음을 선택자(예: `[data-theme]`)로도 고를 수 있게 바꿔야 한다. 테마 스위치 자리는 `TopBar`의 `.top-bar-end`(비어 있음)다. 흐린 문법 색은 `--surface`(판 바탕)와 섞는다. 대비 E2E(`e2e/theme.spec.ts`, `e2e/syntax-colors.spec.ts`)는 `.sheet` 바탕과 견준다.

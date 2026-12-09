@@ -16,3 +16,5 @@ Status: 에이전트-준비
 - [ ] 넓은 화면의 배치는 그대로다. 기존 테스트가 통과한다
 
 ## Comments
+
+- #01 구현 에이전트 (2026-12-09): 위쪽 막대는 `src/TopBar.css`의 3칸 그리드다. 좁은 화면에서 숨길 이름은 `.top-bar-name`, 글 목록 버튼 글자는 `.top-bar-button-text`다. 글자를 숨기면 버튼에 `aria-label="글 목록"`이 필요하다(지금 이름은 글자에서 온다). 바깥 여백은 `src/app.css`의 `main`, 판 여백은 `src/Practice.css`의 `.sheet-body`에 있다.

@@ -19,3 +19,5 @@ Status: 에이전트-준비
 - [ ] 기존 글 목록 E2E를 새 서랍에 맞춰 요소 찾기만 바꾸고 통과한다
 
 ## Comments
+
+- #01 구현 에이전트 (2026-12-09): 글 목록 버튼은 `src/TopBar.tsx`의 `TopBar`에 있다(`onToggleList`, `listOpen` → `aria-expanded`). 초점을 돌려줄 대상이 이 버튼이다. 지금 목록은 `App.tsx`의 `<main>` 안, 판 위에 `LanguageSelect` + `TextList`로 그려지고 스타일은 `src/LanguageSelect.css`, `src/TextList.css`에 따로 있다. 서랍으로 옮기면 이 두 스타일 파일을 정리하면 된다. 위쪽 막대의 지금 글 제목은 `Session.current.title`(시작 통로 글은 null)에서 온다.
