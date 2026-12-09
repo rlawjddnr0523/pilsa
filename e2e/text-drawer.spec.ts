@@ -12,7 +12,7 @@ test('글 목록 서랍은 오른쪽에서 열려 연습 글 위를 덮고, 연�
   const drawer = page.getByRole('dialog', { name: '글 목록' })
   await expect(drawer).toBeVisible()
   expect(await source.boundingBox()).toEqual(before)
-  // 서랍 판은 화면 오른쪽 끝에 붙어 있다.
+  // 서랍 칸은 화면 오른쪽 끝에 붙어 있다.
   const panel = (await drawer.locator('.text-drawer').boundingBox())!
   const width = page.viewportSize()!.width
   expect(panel.x + panel.width).toBeCloseTo(width, 0)
