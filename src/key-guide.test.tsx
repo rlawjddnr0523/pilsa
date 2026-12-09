@@ -82,10 +82,10 @@ test('Esc 메뉴가 열리면 단추 줄 아래에 키캡 조작 안내가 있�
   fireEvent.keyDown(input, { key: 'Escape' })
 
   const hint = document.querySelector<HTMLElement>('.pause-menu-guide')!
-  expect(hint.textContent).toBe('↑↓ 고르기 · Enter 실행')
-  expect(keycaps(hint)).toEqual(['↑', '↓', 'Enter'])
-  expect(within(hint).getByText('↑').getAttribute('aria-label')).toBe('위')
-  expect(within(hint).getByText('↓').getAttribute('aria-label')).toBe('아래')
+  expect(hint.textContent).toBe('←→ 고르기 · Enter 실행')
+  expect(keycaps(hint)).toEqual(['←', '→', 'Enter'])
+  expect(within(hint).getByText('←').getAttribute('aria-label')).toBe('왼쪽')
+  expect(within(hint).getByText('→').getAttribute('aria-label')).toBe('오른쪽')
   const menu = screen.getByRole('group', { name: '일시정지 메뉴' })
   expect(menu.compareDocumentPosition(hint) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
 

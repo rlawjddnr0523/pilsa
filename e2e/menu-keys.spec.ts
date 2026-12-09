@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { startWithText } from './practice-text'
 import { themeColor } from './theme-value'
 
-// 키보드만으로 글 목록 서랍을 여는 길: Esc 메뉴의 "글 목록", 메뉴의 ↑↓·Enter, 결과 화면의 Esc.
+// 키보드만으로 글 목록 서랍을 여는 길: Esc 메뉴의 "글 목록", 메뉴의 ←→·↑↓·Enter, 결과 화면의 Esc.
 
 /** E2E에서 칠 고정 원문. */
 const text = 'abc def'
@@ -66,6 +66,27 @@ test('메뉴의 ↑는 끝에서 반대쪽 끝으로 가고, Enter는 골라진 
   await page.keyboard.press('Enter')
 
   await expect(result(page)).toContainText('부분 결과')
+})
+
+test('메뉴에서 →는 다음, ←는 이전 항목을 고르고, 안내는 ←→ 고르기 · Enter 실행이다', async ({ page }) => {
+  await start(page)
+  await page.keyboard.type('a')
+  await page.keyboard.press('Escape')
+  const selected = menu(page).locator('[aria-current="true"]')
+  const hint = page.locator('.pause-menu-guide')
+  await expect(hint).toHaveText(/←\s*→ 고르기 · Enter 실행/)
+  await expect(hint.getByLabel('왼쪽')).toHaveText('←')
+  await expect(hint.getByLabel('오른쪽')).toHaveText('→')
+
+  await page.keyboard.press('ArrowRight')
+  await expect(selected).toHaveText('처음부터 다시')
+  await page.keyboard.press('ArrowLeft')
+  await page.keyboard.press('ArrowLeft')
+  await expect(selected).toHaveText('그만두기')
+  await page.keyboard.press('ArrowUp')
+  await expect(selected).toHaveText('글 목록')
+  await page.keyboard.press('ArrowDown')
+  await expect(selected).toHaveText('그만두기')
 })
 
 test('결과 화면에서 Esc로 서랍을 열고 닫으면 결과 화면으로 돌아오고, 안내에 Esc 글 목록이 있다', async ({

@@ -80,6 +80,69 @@ describe('Esc 메뉴의 선택지', () => {
     expect(guide()).not.toBeNull()
   })
 
+  test('→는 다음 항목, ←는 이전 항목을 고르고, 끝에서 더 누르면 반대쪽 끝으로 간다. 메뉴는 열려 있다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+
+    key('ArrowRight')
+    expect(selectedItem()).toEqual(['처음부터 다시'])
+    key('ArrowRight')
+    expect(selectedItem()).toEqual(['글 목록'])
+    key('ArrowRight')
+    expect(selectedItem()).toEqual(['그만두기'])
+    key('ArrowRight')
+    expect(selectedItem()).toEqual(['이어 하기'])
+    key('ArrowLeft')
+    expect(selectedItem()).toEqual(['그만두기'])
+    key('ArrowLeft')
+    expect(selectedItem()).toEqual(['글 목록'])
+    expect(menu()).not.toBeNull()
+    expect(guide()).not.toBeNull()
+  })
+
+  test('←→와 ↑↓를 섞어도 ↓는 →와, ↑는 ←와 같다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+
+    key('ArrowRight')
+    key('ArrowDown')
+    expect(selectedItem()).toEqual(['글 목록'])
+    key('ArrowLeft')
+    key('ArrowUp')
+    expect(selectedItem()).toEqual(['이어 하기'])
+  })
+
+  test('←로 고른 항목을 Enter로 실행한다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+    key('ArrowLeft') // 그만두기
+
+    key('Enter')
+    expect(result()).not.toBeNull()
+  })
+
+  test('Tab 다음 Enter는 ←로 고른 항목과 상관없이 처음부터 다시다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+    key('ArrowLeft') // 그만두기
+
+    key('Tab')
+    key('Enter')
+
+    expect(menu()).toBeNull()
+    expect(result()).toBeNull()
+  })
+
+  test('조합 중의 ←는 항목을 옮기지 않고 그 밖의 키처럼 이어 한다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+
+    key('ArrowRight', { isComposing: true })
+
+    expect(menu()).toBeNull()
+    expect(guide()).toBeNull()
+  })
+
   test('메뉴를 다시 열면 이어 하기가 골라져 있다', () => {
     render(<App random={() => 0} />)
     openMenu()

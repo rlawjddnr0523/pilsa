@@ -388,13 +388,18 @@ export function Practice({
         event.preventDefault()
         if (!event.repeat) runMenuRef.current(selectedRef.current)
       } else if (
-        (shortcut === 'ArrowUp' || shortcut === 'ArrowDown') &&
+        (shortcut === 'ArrowLeft' ||
+          shortcut === 'ArrowRight' ||
+          shortcut === 'ArrowUp' ||
+          shortcut === 'ArrowDown') &&
         menuOpenRef.current &&
         !isImeKey(event)
       ) {
+        // 단추가 가로 한 줄이므로 →는 다음, ←는 이전 항목이다. ↓는 →와, ↑는 ←와 같다.
         event.preventDefault()
         const count = menuItemsRef.current.length
-        const step = shortcut === 'ArrowDown' ? 1 : count - 1
+        const forward = shortcut === 'ArrowRight' || shortcut === 'ArrowDown'
+        const step = forward ? 1 : count - 1
         setSelected((index) => (index + step) % count)
       } else if (shortcut === 'Escape') {
         if (finishedRef.current && onOpenListRef.current) {
@@ -542,8 +547,8 @@ export function Practice({
                 ))}
               </div>
               <p className="pause-menu-guide">
-                <kbd aria-label="위">↑</kbd>
-                <kbd aria-label="아래">↓</kbd> 고르기 · <kbd>Enter</kbd> 실행
+                <kbd aria-label="왼쪽">←</kbd>
+                <kbd aria-label="오른쪽">→</kbd> 고르기 · <kbd>Enter</kbd> 실행
               </p>
             </>
           )}
