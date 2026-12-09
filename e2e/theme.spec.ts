@@ -19,7 +19,7 @@ const style = (locator: Locator, property: string) =>
 const bodyBackground = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.body).backgroundColor)
 
-/** 원문이 놓인 판의 바탕 */
+/** 원문이 놓인 글 틀의 바탕 */
 const sheetBackground = (page: Page) => style(page.locator('.sheet'), 'background-color')
 
 function luminance(rgb: string): number {
