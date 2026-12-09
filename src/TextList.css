@@ -1,46 +1,89 @@
-/* 지금의 글 목록. 위쪽 막대의 글 목록 버튼으로 열고 닫으며, 연습 판 위에 놓인다. */
-.text-list {
-  margin-bottom: 1.5rem;
-  padding: 1rem;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-}
-
-.text-list table {
-  width: 100%;
-  margin-top: 0.75rem;
-  border-collapse: collapse;
-  font-size: 0.875rem;
-}
-
-.text-list th {
-  text-align: left;
-  font-weight: 500;
-  color: var(--muted);
-}
-
-.text-list th,
-.text-list td {
-  padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid var(--line);
-}
+/* 글 목록 서랍의 "아무 글이나 시작"과 글 카드 목록 */
 
 /* 누르는 곳은 44px 이상이다. */
-.text-list button {
-  min-height: 44px;
-  padding: 0 0.75rem;
+.text-random {
+  width: 100%;
+  margin-bottom: 0.75rem;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  background: none;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.text-random:hover {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+.text-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.text-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.6rem 0.75rem;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--background);
-}
-
-.text-list td button {
-  border-color: transparent;
-  background: none;
   text-align: left;
 }
 
-.text-list button:hover {
+.text-card:hover {
   border-color: var(--muted);
+}
+
+/* 지금 치는 글 */
+.text-card[aria-current='true'] {
+  border-color: var(--accent);
+}
+
+.text-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.text-card-title {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.text-card-meta {
+  display: flex;
+  flex: none;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.text-card-length {
+  font-variant-numeric: tabular-nums;
+}
+
+.text-card-current {
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* 첫머리 미리보기는 한 줄로 보이고 넘치면 줄임표로 잘린다. */
+.text-card-preview {
+  overflow: hidden;
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.text-card-preview[data-code] {
+  font-family: var(--font-mono);
 }

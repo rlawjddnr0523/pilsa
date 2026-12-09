@@ -1,3 +1,4 @@
+import type { RefObject } from 'react'
 import { languageNames, type Language } from './language'
 import './TopBar.css'
 
@@ -10,11 +11,14 @@ export function TopBar({
   title,
   language,
   listOpen,
+  listButtonRef,
   onToggleList,
 }: {
   title: string | null
   language: Language
   listOpen: boolean
+  /** 글 목록 버튼. 서랍이 닫히면 초점이 여기로 돌아온다. */
+  listButtonRef?: RefObject<HTMLButtonElement | null>
   onToggleList: () => void
 }) {
   return (
@@ -22,8 +26,10 @@ export function TopBar({
       <div className="top-bar-start">
         <span className="top-bar-name">pilsa</span>
         <button
+          ref={listButtonRef}
           type="button"
           className="top-bar-button"
+          aria-haspopup="dialog"
           aria-expanded={listOpen}
           onClick={onToggleList}
         >

@@ -12,28 +12,29 @@ async function startEnglish(page: Page) {
   await expect(page.getByLabel('연습 입력')).toBeFocused()
 }
 
-test('글 목록 위의 언어 선택에서 영어를 고르면 영어 내장 글로 판이 시작된다', async ({ page }) => {
+test('글 목록 서랍의 언어 탭에서 영어를 고르면 영어 내장 글로 판이 시작된다', async ({ page }) => {
   // 영어 글은 무작위로 고른다. 난수를 고정해 첫 편이 나오게 한다.
   await page.addInitScript(() => {
     Math.random = () => 0
   })
   await page.goto('/')
   await page.getByRole('button', { name: '글 목록' }).click()
-  await expect(page.getByRole('radio', { name: '한국어' })).toBeChecked()
+  const drawer = page.getByRole('dialog', { name: '글 목록' })
+  await expect(drawer.getByRole('tab', { name: '한국어' })).toHaveAttribute('aria-selected', 'true')
 
-  await page.getByRole('radio', { name: '영어' }).check()
+  await drawer.getByRole('tab', { name: '영어' }).click()
 
   // 화면에는 3줄만 그려지므로 원문 앞부분만 비교한다.
   const firstWords = builtinEnglishTexts[0]!.source.split(' ').slice(0, 3).join(' ')
   await expect(page.locator('.source')).toContainText(firstWords)
 
-  // 목록은 열린 채 영어 글을 보여 주고, 새 판은 바로 칠 수 있다.
-  const list = page.getByRole('region', { name: '글 목록' })
-  await expect(list.getByRole('button', { name: builtinEnglishTexts[1]!.title })).toBeVisible()
-  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  // 서랍은 열린 채 영어 글을 보여 준다. 서랍을 닫으면 새 판을 칠 수 있다.
+  await expect(drawer.getByRole('button', { name: builtinEnglishTexts[1]!.title })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await page.locator('.source').click()
   await page.keyboard.type(builtinEnglishTexts[0]!.source[0]!)
   await expect(page.locator('.char').first()).toHaveAttribute('data-state', 'correct')
-  await expect(list).toBeVisible()
 })
 
 test('시작 통로로 지정한 영어 원문을 키보드로 끝까지 치면 타수와 정확도가 보인다', async ({ page }) => {

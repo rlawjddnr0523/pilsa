@@ -37,21 +37,28 @@ test('Tab만 누르면 포커스가 그대로이고, 이어서 Enter를 누르�
   await expect(firstChar(page)).toHaveAttribute('data-state', 'pending')
 })
 
-test('글 목록 단추를 누른 뒤 Space는 목록을 닫지 않고 판으로 돌아오고, Esc는 메뉴를 연다', async ({
+test('서랍의 Esc는 서랍만 닫고, 초점이 돌아온 글 목록 버튼에서 Space는 판으로 돌아오고 Esc는 메뉴를 연다', async ({
   page,
 }) => {
   const cdp = await open(page)
   await cdp.send('Input.insertText', { text: first })
-  await page.getByRole('button', { name: '글 목록' }).click()
-  const list = page.getByRole('region', { name: '글 목록' })
-  await expect(list).toBeVisible()
+  const listButton = page.getByRole('button', { name: '글 목록' })
+  await listButton.click()
+  const drawer = page.getByRole('dialog', { name: '글 목록' })
+  await expect(drawer).toBeVisible()
+
+  await page.keyboard.press('Escape')
+
+  await expect(drawer).toHaveCount(0)
+  await expect(page.getByRole('group', { name: '일시정지 메뉴' })).toHaveCount(0)
+  await expect(listButton).toBeFocused()
 
   await page.keyboard.press('Space')
 
-  await expect(list).toBeVisible()
+  await expect(drawer).toHaveCount(0)
   await expect(page.getByLabel('연습 입력')).toBeFocused()
 
-  await page.getByRole('button', { name: '글 목록' }).focus()
+  await listButton.focus()
   await page.keyboard.press('Escape')
 
   await expect(page.getByRole('group', { name: '일시정지 메뉴' })).toBeVisible()
