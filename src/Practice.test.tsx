@@ -288,6 +288,16 @@ test('한국어 결과 화면에는 WPM이 없다', () => {
   expect(within(resultRegion()!).queryByText(/WPM/)).toBeNull()
 })
 
+test('한국어 결과 화면의 타수도 크게 보인다', () => {
+  const { type, advance } = setup()
+
+  type('죽는 날까')
+  advance(2_000)
+  type('지')
+
+  expect(resultRegion()!.querySelector('.keystrokes')!.textContent).toBe('420')
+})
+
 test('그만두면 부분 결과임을 표시한다', () => {
   const { input, type } = setup()
   type('죽')

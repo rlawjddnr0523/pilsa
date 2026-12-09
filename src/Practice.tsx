@@ -670,18 +670,18 @@ function isActivationKey(event: KeyboardEvent): boolean {
   return event.key === 'Enter' || event.key === ' '
 }
 
-/** 결과의 타수, 정확도, 고친 오타 수, 실제로 친 시간을 이름과 값의 목록으로 쓴다. wpm이 있으면 타수에 작게 덧붙인다. */
+/** 결과의 타수(크게), 정확도, 고친 오타 수, 실제로 친 시간을 이름과 값의 목록으로 쓴다. wpm이 있으면 타수에 작게 덧붙인다. */
 function Metrics({ result, wpm }: { result: AttemptResult; wpm?: number }) {
   const keystrokes = Math.round(result.keystrokesPerMinute)
   return (
     <dl>
       <dt>타수</dt>
       <dd>
-        {wpm === undefined ? (
-          keystrokes
-        ) : (
+        {/* 큰 타수는 언어와 상관없이 늘 크게 그린다. WPM은 영어 결과에만 작게 덧붙는다. */}
+        <span className="keystrokes">{keystrokes}</span>
+        {wpm !== undefined && (
           <>
-            <span className="keystrokes">{keystrokes}</span>{' '}
+            {' '}
             <small className="wpm">{Math.round(wpm)} WPM</small>
           </>
         )}

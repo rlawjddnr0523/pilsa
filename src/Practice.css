@@ -268,7 +268,9 @@
   padding: 0.15rem 0.7rem;
   border: 1px solid var(--incorrect);
   border-radius: 8px;
-  background: var(--incorrect-background);
+  /* 안내는 글 틀 아래 바탕 위에 뜨지만, 대비는 글 틀 면(--surface) 위에 옅은 틀림 색을 얹은 값으로 맞춘다. 밝은 테마에서 4.5:1 이상이다. */
+  background-color: var(--surface);
+  background-image: linear-gradient(var(--incorrect-background), var(--incorrect-background));
   color: var(--incorrect);
 }
 
