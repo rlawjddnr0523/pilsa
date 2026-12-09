@@ -15,6 +15,18 @@ const result = (page: Page) => page.getByRole('region', { name: '결과' })
 const drawer = (page: Page) => page.getByRole('dialog', { name: '글 목록' })
 const correctChars = (page: Page) => page.locator('.char[data-state="correct"]')
 
+/**
+ * 페이지를 열고 연습 글을 눌러 입력란에 초점을 준다. 이 단계가 없으면 키보드 입력이 입력란에 닿지 않는다.
+ * 손가락 화면에서는 tap, 터치 없는 화면에서는 click으로 누른다.
+ */
+async function open(page: Page, source: string, lang: string, touch: boolean) {
+  await startWithText(page, source, lang)
+  const practice = page.locator('.source')
+  if (touch) await practice.tap()
+  else await practice.click()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+}
+
 async function expectNoPageScroll(page: Page) {
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -39,7 +51,7 @@ test.describe('손가락 화면', () => {
   test('치는 중에는 Esc 안내 대신 일시정지와 처음부터 버튼이 보이고, 44px 이상이다', async ({
     page,
   }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
 
     await expect(statusBar(page).getByText('Esc')).toHaveCount(0)
     for (const name of ['일시정지', '처음부터']) {
@@ -54,7 +66,7 @@ test.describe('손가락 화면', () => {
   })
 
   test('일시정지 버튼은 Esc처럼 메뉴를 열고, 메뉴 아래 키 안내는 없다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await page.keyboard.type('abc')
 
     await statusBar(page).getByRole('button', { name: '일시정지' }).tap()
@@ -67,7 +79,7 @@ test.describe('손가락 화면', () => {
   })
 
   test('360px에서 Esc 메뉴의 단추는 글 틀 안에 들어가고 가로 스크롤이 없다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await statusBar(page).getByRole('button', { name: '일시정지' }).tap()
     await expect(menu(page)).toBeVisible()
 
@@ -78,7 +90,7 @@ test.describe('손가락 화면', () => {
   })
 
   test('처음부터 버튼은 친 글자를 지우고 바로 다시 칠 수 있게 한다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await page.keyboard.type('abc')
     await expect(correctChars(page)).toHaveCount(3)
 
@@ -93,7 +105,7 @@ test.describe('손가락 화면', () => {
   test('결과에서는 키 안내 대신 다음 글과 처음부터 다시 버튼이 보이고 단축키와 같은 동작을 한다', async ({
     page,
   }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await page.keyboard.type(text)
     await expect(result(page)).toBeVisible()
 
@@ -125,7 +137,7 @@ test.describe('손가락 화면', () => {
   test('코드 글을 열면 글 틀 위에 실제 키보드 안내가 있고, 코드 글은 그대로 친다', async ({
     page,
   }) => {
-    await startWithText(page, 'int x;', 'c')
+    await open(page, 'int x;', 'c', true)
 
     const notice = page.getByText(CODE_NOTICE)
     await expect(notice).toBeVisible()
@@ -140,14 +152,14 @@ test.describe('손가락 화면', () => {
   })
 
   test('한국어와 영어 글에는 코드 안내가 없다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await expect(page.locator('.sheet')).toBeVisible()
 
     await expect(page.getByText(CODE_NOTICE)).toHaveCount(0)
   })
 
   test('글 목록 서랍 아래 키 안내는 숨고, 서랍을 열고 코드 글을 고를 수 있다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
 
     await page.getByRole('banner').getByRole('button', { name: '글 목록' }).tap()
 
@@ -159,7 +171,7 @@ test.describe('손가락 화면', () => {
   })
 
   test('서랍이 열려 있는 동안 버튼은 판을 건드리지 않는다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', true)
     await page.keyboard.type('abc')
     await page.getByRole('banner').getByRole('button', { name: '글 목록' }).tap()
     await expect(drawer(page)).toBeVisible()
@@ -174,7 +186,7 @@ test.describe('터치 없는 좁은 화면', () => {
   test.use({ hasTouch: false, viewport: NARROW })
 
   test('버튼과 코드 안내는 보이지 않고 키 안내가 그대로다', async ({ page }) => {
-    await startWithText(page, 'int x;', 'c')
+    await open(page, 'int x;', 'c', false)
 
     await expect(statusBar(page).getByRole('button')).toHaveCount(0)
     await expect(statusBar(page)).toContainText('Esc')
@@ -190,7 +202,7 @@ test.describe('터치 없는 좁은 화면', () => {
   })
 
   test('결과 아래에도 버튼 없이 키 안내가 그대로다', async ({ page }) => {
-    await startWithText(page, text, 'en')
+    await open(page, text, 'en', false)
     await page.keyboard.type(text)
 
     await expect(result(page)).toBeVisible()
