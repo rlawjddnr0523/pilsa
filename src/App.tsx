@@ -110,8 +110,11 @@ export function App({
   )
   const [listOpen, setListOpen] = useState(false)
   const listButtonRef = useRef<HTMLButtonElement>(null)
-  /** 서랍을 Esc 메뉴나 결과 화면에서 열었는지. 그렇게 열었으면 닫을 때 연 곳(Practice)이 초점을 되찾는다. */
-  const openedFromPracticeRef = useRef(false)
+  /**
+   * 서랍을 Esc 메뉴나 결과 화면에서 열었는지. 그렇게 열었으면 닫을 때 연 곳(Practice)이 초점을 되찾는다.
+   * 서랍에서 언어를 바꾸면 새 Practice가 덮인 채 마운트되므로, 새 Practice도 알 수 있게 값으로 내려 준다.
+   */
+  const [openedFromPractice, setOpenedFromPractice] = useState(false)
   /** 지금 치는 글과 같은 언어의 결과에서 나온 오타 쌍 */
   const sessionTypoPairs = useMemo(
     () => typoPairsIn(session.results, session.current.language),
@@ -132,7 +135,7 @@ export function App({
    */
   const closeList = () => {
     setListOpen(false)
-    if (!openedFromPracticeRef.current) listButtonRef.current?.focus()
+    if (!openedFromPractice) listButtonRef.current?.focus()
   }
   /** 지금 치는 글과 같은 언어의 무작위 글로 시작한다. */
   const beginRandom = () => begin(randomIn(session.current.language))
@@ -156,7 +159,7 @@ export function App({
         listOpen={listOpen}
         listButtonRef={listButtonRef}
         onToggleList={() => {
-          openedFromPracticeRef.current = false
+          setOpenedFromPractice(false)
           setListOpen((open) => !open)
         }}
       />
@@ -173,8 +176,9 @@ export function App({
           onNext={beginRandom}
           onStart={markPlayed}
           covered={listOpen}
+          listOpenedHere={openedFromPractice}
           onOpenList={() => {
-            openedFromPracticeRef.current = true
+            setOpenedFromPractice(true)
             setListOpen(true)
           }}
         />

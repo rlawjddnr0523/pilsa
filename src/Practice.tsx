@@ -215,6 +215,11 @@ interface PracticeProps {
    * 없으면 메뉴에 글 목록이 없고 결과 화면의 Esc도 아무것도 열지 않는다.
    */
   readonly onOpenList?: () => void
+  /**
+   * 지금 덮고 있는 서랍을 이 연습 글(Esc 메뉴나 결과 화면)이 열었는지. 서랍에서 언어를 바꾸면
+   * 새 연습 글이 덮인 채 마운트되는데, 이때도 서랍을 글 없이 닫으면 입력란이 초점을 되찾아야 한다.
+   */
+  readonly listOpenedHere?: boolean
   readonly clock?: Clock
 }
 
@@ -234,6 +239,7 @@ export function Practice({
   onStart,
   covered = false,
   onOpenList,
+  listOpenedHere = false,
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
@@ -268,7 +274,7 @@ export function Practice({
     selectedRef.current = selected
   })
   // 서랍을 열어 달라고 한 판이 다시 덮여 있지 않게 되면(서랍을 글 없이 닫았으면) 입력란으로 초점을 돌린다.
-  const openedListRef = useRef(false)
+  const openedListRef = useRef(covered && listOpenedHere)
   useEffect(() => {
     if (covered || !openedListRef.current) return
     openedListRef.current = false

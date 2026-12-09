@@ -456,3 +456,44 @@ describe('코드 글', () => {
     expect(result()).not.toBeNull()
   })
 })
+
+describe('서랍에서 언어를 바꾸고 글 없이 닫을 때의 초점', () => {
+  const tab = (name: string) =>
+    within(screen.getByRole('tablist', { name: '언어' })).getByRole('tab', { name })
+
+  test('Esc 메뉴에서 연 서랍에서 언어 탭을 바꾸고 Esc로 닫으면 초점이 연습 입력으로 돌아온다', () => {
+    render(<App random={() => 0} />)
+    openMenu()
+    openDrawerFromMenu()
+    fireEvent.click(tab('영어'))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+
+    expect(drawer()).toBeNull()
+    expect(document.activeElement).toBe(input())
+  })
+
+  test('결과 화면의 Esc로 연 서랍에서 언어 탭을 바꾸고 닫아도 초점이 연습 입력으로 돌아온다', () => {
+    render(<App random={() => 0} />)
+    type(builtinTexts[0]!.source)
+    key('Escape')
+    fireEvent.click(tab('영어'))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+
+    expect(drawer()).toBeNull()
+    expect(document.activeElement).toBe(input())
+  })
+
+  test('글 목록 버튼으로 연 서랍에서 언어 탭을 바꾸고 닫으면 초점은 글 목록 버튼으로 돌아온다', () => {
+    render(<App random={() => 0} />)
+    const button = screen.getByRole('button', { name: '글 목록' })
+    fireEvent.click(button)
+    fireEvent.click(tab('영어'))
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+
+    expect(drawer()).toBeNull()
+    expect(document.activeElement).toBe(button)
+  })
+})
