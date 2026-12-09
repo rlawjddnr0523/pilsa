@@ -11,7 +11,7 @@ const CODE_NOTICE = '코드 연습은 실제 키보드에서 하세요'
 
 const statusBar = (page: Page) => page.getByRole('region', { name: '상태 막대' })
 const menu = (page: Page) => page.getByRole('group', { name: '일시정지 메뉴' })
-const result = (page: Page) => page.getByRole('region', { name: '결과' })
+const result = (page: Page) => page.getByRole('dialog', { name: '결과' })
 const drawer = (page: Page) => page.getByRole('dialog', { name: '글 목록' })
 const correctChars = (page: Page) => page.locator('.char[data-state="correct"]')
 

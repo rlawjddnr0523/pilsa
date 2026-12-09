@@ -204,7 +204,7 @@ test('영어 결과 화면의 Enter는 다음 영어 무작위 글을 시작한�
 
   fireEvent.keyDown(practiceInput(), { key: 'Enter' })
 
-  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: '결과' })).toBeNull()
   expect(currentSource()).toBe(builtinEnglishTexts[1]!.source)
 }, WHOLE_TEXT_TIMEOUT)
 
@@ -223,7 +223,7 @@ test('영어 글을 끝까지 치면 타수와 정확도가 결과로 보인다'
 
   for (const char of builtinEnglishTexts[0]!.source) type(char)
 
-  const result = within(screen.getByRole('region', { name: '결과' }))
+  const result = within(screen.getByRole('dialog', { name: '결과' }))
   expect(result.getByText('타수')).toBeDefined()
   expect(result.getByText('정확도').nextElementSibling?.textContent).toBe('100%')
 }, WHOLE_TEXT_TIMEOUT)
@@ -316,11 +316,11 @@ const frequentJamo = () =>
 test('결과 화면의 Enter는 다음 무작위 글을 시작한다', () => {
   render(<App random={() => 0} />)
   type(builtinTexts[0]!.source)
-  expect(screen.getByRole('region', { name: '결과' })).toBeDefined()
+  expect(screen.getByRole('dialog', { name: '결과' })).toBeDefined()
 
   fireEvent.keyDown(practiceInput(), { key: 'Enter' })
 
-  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: '결과' })).toBeNull()
   expect(currentSource()).toBe(builtinTexts[1]!.source)
 })
 
@@ -536,6 +536,6 @@ test.each([
 
   fireEvent.keyDown(practiceInput(), { key: 'Enter' })
 
-  expect(screen.queryByRole('region', { name: '결과' })).toBeNull()
+  expect(screen.queryByRole('dialog', { name: '결과' })).toBeNull()
   expectCodeText(texts[1]!)
 })

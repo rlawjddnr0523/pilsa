@@ -12,7 +12,7 @@ const input = () => screen.getByLabelText<HTMLInputElement>('연습 입력')
 const menu = () => screen.queryByRole('group', { name: '일시정지 메뉴' })
 const menuItem = (name: string) => within(menu()!).getByRole('button', { name })
 const drawer = () => screen.queryByRole('dialog', { name: '글 목록' })
-const result = () => screen.queryByRole('region', { name: '결과' })
+const result = () => screen.queryByRole('dialog', { name: '결과' })
 const guide = () => screen.queryByText('클릭하거나 아무 키나 눌러 계속')
 const currentSource = () => within(screen.getByRole('main')).getByRole('paragraph').textContent
 const selectedItem = () =>
@@ -375,7 +375,7 @@ describe('결과 화면의 Esc', () => {
 
     expect(drawer()).toBeNull()
     expect(result()).not.toBeNull()
-    expect(document.activeElement).toBe(input())
+    expect(result()!.contains(document.activeElement)).toBe(true)
 
     key('Enter')
     expect(result()).toBeNull()

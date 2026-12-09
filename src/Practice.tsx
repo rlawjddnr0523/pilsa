@@ -243,6 +243,8 @@ export function Practice({
   clock = systemClock,
 }: PracticeProps) {
   const inputRef = useRef<HTMLInputElement>(null)
+  /** 결과 창. 판이 끝나 있는 동안 키보드 초점은 입력란이 아니라 여기에 있다. */
+  const resultRef = useRef<HTMLDivElement>(null)
   const coarse = useCoarsePointer()
   const [state, dispatch] = useReducer(reduce, source, (text) => start(text, language, clock.now()))
   const { attempt, timer, now } = state
@@ -280,8 +282,14 @@ export function Practice({
   useEffect(() => {
     if (covered || !openedListRef.current) return
     openedListRef.current = false
-    inputRef.current?.focus()
+    // 결과 화면에서 연 서랍이면 결과 창이, 그 밖에는 입력란이 초점을 되찾는다.
+    ;(finishedRef.current ? resultRef.current : inputRef.current)?.focus()
   }, [covered])
+
+  // 판이 끝나 결과 창이 뜨면 초점을 그 안으로 옮긴다. 키 처리는 문서 전체가 받으므로 창 자체가 초점을 받아도 된다.
+  useEffect(() => {
+    if (finished && !coveredRef.current) resultRef.current?.focus()
+  }, [finished])
 
   const sourceRef = useRef<HTMLDivElement>(null)
   const probeRef = useRef<HTMLSpanElement>(null)
@@ -399,8 +407,10 @@ export function Practice({
     )
     const stopTicking = clock.every(TICK_MS, () => dispatch({ type: 'tick', at: clock.now() }))
 
+    // 판이 끝나 있으면 초점은 결과 창에, 아니면 입력란에 둔다.
+    const focusPlay = () => (finishedRef.current ? resultRef.current : input)?.focus()
     const focusAndResume = () => {
-      input.focus()
+      focusPlay()
       dispatch({ type: 'resume', at: clock.now() })
     }
     // 다른 입력란이나 대화상자 안에서 누른 키는 건드리지 않는다.
@@ -419,7 +429,7 @@ export function Practice({
       pointerPressed = null
       // 마우스로 누른 스위치에 남은 초점은 이 키에서 판으로 돌려보낸다. Tab은 초점을 옮기지 않으므로,
       // 돌려보내지 않으면 다음 Enter가 키보드로 초점을 옮긴 스위치의 Enter로 오해받아 스위치를 또 누른다.
-      if (pressedByPointer) input.focus()
+      if (pressedByPointer) focusPlay()
       if (isActivationKey(event) && keyActivatable(event.target) && !pressedByPointer) {
         tabPressed = false
         return
@@ -440,6 +450,8 @@ export function Practice({
         tabPressed = true
       } else if (enter && afterTab && canRestartByKeys()) {
         dispatch({ type: 'restart', at: clock.now() })
+        // 결과 창이 사라지므로 초점을 입력란으로 옮겨 바로 칠 수 있게 한다.
+        input.focus()
       } else if (enter && finishedRef.current && !event.repeat) {
         // 마지막 줄을 치며 눌린 채 반복되는 Enter는 다음 글을 부르지 않는다.
         onNextRef.current?.()
@@ -515,7 +527,8 @@ export function Practice({
       {coarse && code && (
         <p className="touch-code-notice">코드 연습은 실제 키보드에서 하세요</p>
       )}
-      <div className="sheet">
+      {/* 결과 창이 떠 있는 동안 뒤의 글 틀은 누를 수 없다. */}
+      <div className="sheet" inert={finished}>
         <div className="sheet-body">
           <div ref={sourceRef} className="source" data-code={code ? '' : undefined}>
             {shown.map((lineIndex) => {
@@ -643,22 +656,25 @@ export function Practice({
           )}
         </div>
       )}
-      {finished &&
-        (started ? (
-          <Result
-            result={result}
-            wpm={
-              resultViewOf(result.language).showsWpm
-                ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
-                : undefined
-            }
-            frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
-            canOpenList={canOpenList}
-            touchActions={touchActions}
-          />
-        ) : (
-          <EmptyResult canOpenList={canOpenList} touchActions={touchActions} />
-        ))}
+      {finished && (
+        <ResultModal resultRef={resultRef}>
+          {started ? (
+            <Result
+              result={result}
+              wpm={
+                resultViewOf(result.language).showsWpm
+                  ? wordsPerMinute(correctCharCount(attempt), result.typingMs)
+                  : undefined
+              }
+              frequent={frequentJamo(sessionTypoPairs, FREQUENT_JAMO_LIMIT)}
+              canOpenList={canOpenList}
+              touchActions={touchActions}
+            />
+          ) : (
+            <EmptyResult canOpenList={canOpenList} touchActions={touchActions} />
+          )}
+        </ResultModal>
+      )}
     </div>
   )
 }
@@ -735,6 +751,33 @@ function jamoLabel(jamo: string): string {
   return jamo === '\n' ? 'Enter' : jamo
 }
 
+/**
+ * 판이 끝나거나 그만뒀을 때 연습 화면 위에 뜨는 결과 창. 뒤는 반투명 막으로 흐려진다.
+ * 닫기 단추가 없고 막을 눌러도 닫히지 않는다. 키는 문서 전체가 받으므로(Enter 다음 글, Tab 다음 Enter 처음부터,
+ * Esc 글 목록) 대화 상자 요소(`<dialog>`)를 쓰지 않는다. 그 요소 안의 키는 판이 건드리지 않는다.
+ * 위쪽 막대가 쓸 수 있어야 하므로 `aria-modal`은 붙이지 않는다.
+ */
+function ResultModal({
+  resultRef,
+  children,
+}: {
+  resultRef: React.RefObject<HTMLDivElement | null>
+  children: React.ReactNode
+}) {
+  const titleId = useId()
+  return (
+    <div className="result-layer">
+      <div className="result-backdrop" data-testid="result-backdrop" />
+      <div ref={resultRef} className="result" role="dialog" aria-labelledby={titleId} tabIndex={-1}>
+        <h2 id={titleId} className="result-title">
+          결과
+        </h2>
+        {children}
+      </div>
+    </div>
+  )
+}
+
 /** 입력 없이 그만둔 판의 결과 자리. 결과가 없다는 안내만 보여 준다. */
 function EmptyResult({
   canOpenList,
@@ -744,14 +787,14 @@ function EmptyResult({
   touchActions: React.ReactNode
 }) {
   return (
-    <section className="result" aria-label="결과">
+    <>
       <p>친 글자가 없어 결과가 없습니다</p>
       <ResultFooter canOpenList={canOpenList} touchActions={touchActions} />
-    </section>
+    </>
   )
 }
 
-/** 판이 끝나거나 그만뒀을 때의 결과 화면 */
+/** 판이 끝나거나 그만뒀을 때의 결과 내용 */
 function Result({
   result,
   wpm,
@@ -769,13 +812,13 @@ function Result({
 }) {
   const { frequentTitle } = resultViewOf(result.language)
   return (
-    <section className="result" aria-label="결과">
+    <>
       {!result.completed && <p className="result-partial">부분 결과</p>}
       <div className="result-columns">
         <Metrics result={result} wpm={wpm} />
         {frequent.length > 0 && (
           <section className="frequent-jamo" aria-label={frequentTitle}>
-            <h2>{frequentTitle}</h2>
+            <h3>{frequentTitle}</h3>
             <ol>
               {frequent.map(({ jamo, count }) => (
                 <li key={jamo}>
@@ -793,7 +836,7 @@ function Result({
         )}
       </div>
       <ResultFooter canOpenList={canOpenList} touchActions={touchActions} />
-    </section>
+    </>
   )
 }
 

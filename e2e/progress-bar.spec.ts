@@ -40,7 +40,7 @@ test('다 치면 결과 화면에서도 100%로 남는다', async ({ page }) => 
 
   await page.keyboard.type(text)
 
-  await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
   await expect(bar(page)).toHaveAttribute('aria-valuenow', '100')
 })
 

@@ -10,7 +10,7 @@ test('코드 결과 화면은 자주 틀린 글자의 Enter와 공백을 이름�
 
   await page.keyboard.type('axbxcd') // 공백 자리와 Enter 자리에 'x'
 
-  const result = page.getByRole('region', { name: '결과' })
+  const result = page.getByRole('dialog', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result).not.toContainText('WPM')
   await expect(

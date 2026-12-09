@@ -12,6 +12,14 @@ async function expectNoPageScroll(page: Page) {
   expect(scrollWidth).toBeLessThanOrEqual(innerWidth)
 }
 
+/** 나타나는 움직임(결과 창, 서랍)이 끝나 크기와 자리를 잴 수 있을 때까지 기다린다. */
+async function settled(page: Page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready
+    await Promise.all(document.getAnimations().map((animation) => animation.finished))
+  })
+}
+
 const longCode = `int total = ${Array.from({ length: 12 }, (_, i) => `value_number_${i}`).join(' + ')};\nreturn total;`
 
 for (const [name, text, lang] of [
@@ -116,9 +124,16 @@ for (const [name, text, lang, typed] of [
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: '그만두기' }).click()
 
-    const result = page.getByRole('region', { name: '결과' })
+    const result = page.getByRole('dialog', { name: '결과' })
     await expect(result).toBeVisible()
+    await settled(page)
     await expectNoPageScroll(page)
+
+    // 결과 창은 화면 폭의 거의 전부를 쓰되 화면 밖으로 나가지 않는다.
+    const box = (await result.boundingBox())!
+    expect(box.x).toBeGreaterThanOrEqual(0)
+    expect(box.x + box.width).toBeLessThanOrEqual(NARROW.width)
+    expect(box.width).toBeGreaterThanOrEqual(NARROW.width * 0.9)
 
     const columns = result.locator('.result-columns > *')
     await expect(columns).toHaveCount(2)
@@ -136,4 +151,29 @@ test('코드의 긴 줄은 글 틀 안에서 접히거나 밀리고, 페이지 �
   await expectNoPageScroll(page)
   const sheet = (await page.locator('.sheet').boundingBox())!
   expect(sheet.x + sheet.width).toBeLessThanOrEqual(NARROW.width)
+})
+
+test('화면이 낮아 결과 창이 더 길면 창 안에서 스크롤하고 페이지는 밀리지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 360 })
+  await startWithText(page, 'The quick brown fox.', 'en')
+  await page.locator('.source').click()
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+  await page.keyboard.type('x')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '그만두기' }).click()
+
+  const result = page.getByRole('dialog', { name: '결과' })
+  await expect(result).toBeVisible()
+  await settled(page)
+
+  const { scrollHeight, clientHeight, overflowY } = await result.evaluate((el) => ({
+    scrollHeight: el.scrollHeight,
+    clientHeight: el.clientHeight,
+    overflowY: getComputedStyle(el).overflowY,
+  }))
+  expect(scrollHeight).toBeGreaterThan(clientHeight)
+  expect(overflowY).toBe('auto')
+  const box = (await result.boundingBox())!
+  expect(box.y + box.height).toBeLessThanOrEqual(360)
+  await expectNoPageScroll(page)
 })

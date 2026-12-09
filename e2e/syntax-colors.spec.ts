@@ -75,7 +75,7 @@ for (const language of ['c', 'java']) {
       expect(new Set(pending.map(String)).size).toBe(pending.length)
 
       await page.keyboard.type(code)
-      await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+      await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
       const correct = await colorsAt(page)
       expect(new Set(correct.map(String)).size).toBe(correct.length)
 

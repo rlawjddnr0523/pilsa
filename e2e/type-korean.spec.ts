@@ -61,7 +61,7 @@ test('내장 글을 목록에서 골라 한글 입력기로 끝까지 치면 타
 
   // 화면에는 3줄만 그려지므로 맞은 글자 수 대신 결과의 정확도로 끝까지 맞게 쳤는지 본다.
   await expect(page.getByLabel('연습 입력')).toHaveValue('')
-  const result = page.getByRole('region', { name: '결과' })
+  const result = page.getByRole('dialog', { name: '결과' })
   await expect(result.getByRole('term')).toHaveText(['타수', '정확도', '고친 오타', '시간'])
   await expect(result.getByRole('definition').nth(1)).toHaveText('100%')
 })
@@ -75,7 +75,7 @@ test('오타는 틀림으로 표시되고 커서는 다음 글자로 넘어간�
   await expect(chars.nth(0)).toHaveAttribute('data-state', 'correct')
   await expect(chars.nth(1)).toHaveAttribute('data-state', 'incorrect')
   await expect(chars.nth(2)).toHaveAttribute('data-cursor')
-  await expect(page.getByRole('region', { name: '결과' })).toHaveCount(0)
+  await expect(page.getByRole('dialog', { name: '결과' })).toHaveCount(0)
 })
 
 test('틀린 글자 위에 실제로 친 글자가 보이고, Backspace로 지워 다시 칠 수 있다', async ({ page }) => {
@@ -205,7 +205,7 @@ test.describe('줄 나눔과 3줄 표시', () => {
 
     await cdp.send('Input.insertText', { text: practiceText })
 
-    await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+    await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
     await expect(page.locator('.line')).toHaveCount(3)
   })
 })
@@ -220,7 +220,7 @@ test('조합 중에 Esc로 메뉴를 연 뒤 그만두기를 누르면, 조합 �
   await page.keyboard.press('Escape')
   await page.getByRole('button', { name: '그만두기' }).click()
 
-  await expect(page.getByRole('region', { name: '결과' })).toBeVisible()
+  await expect(page.getByRole('dialog', { name: '결과' })).toBeVisible()
   await expect(page.locator('.char').nth(1)).toHaveAttribute('data-state', 'incorrect')
 })
 
