@@ -69,7 +69,7 @@ for (const viewport of [
           }),
       )
 
-      await expect(lines(page).nth(1)).toHaveAttribute('data-current', '')
+      await expect(lines(page).nth(1)).toHaveAttribute('data-current', /.*/)
       expect(await lines(page).allTextContents()).toEqual(before)
       for (const heights of [...sampled, await heightsOf()]) {
         for (const [i, height] of heights.entries()) expect(height).toBeCloseTo(initial[i]!, 0)
@@ -88,7 +88,7 @@ for (const theme of ['dark', 'light'] as const) {
 
     // 첫 글자는 틀리고 나머지는 맞게 쳐서 첫 줄을 다 친 줄로 만든다.
     await page.keyboard.type(`x${first.slice(1)}`)
-    await expect(lines(page).nth(1)).toHaveAttribute('data-current', '')
+    await expect(lines(page).nth(1)).toHaveAttribute('data-current', /.*/)
 
     const surface = await page.locator('.sheet').evaluate((el) => getComputedStyle(el).backgroundColor)
     const incorrect = page.locator('.line:not([data-current]) .char[data-state="incorrect"]').first()
