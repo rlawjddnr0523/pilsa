@@ -18,3 +18,5 @@ Status: 에이전트-준비
 ## Comments
 
 - #01 구현 에이전트 (2026-12-09): 결과 스타일은 이미 `src/Result.css`로 나뉘어 있다(`Practice.tsx`가 불러옴). 정확도와 시간 쓰기는 `src/metric-format.ts`(`formatPercent`, `formatTypingTime`)를 상태 막대와 같이 쓴다. 판 구조는 `.practice` > `.sheet` > `.sheet-body` > `.source` 다음에 `StatusBar`이고, 결과는 지금 `.sheet` 아래에 붙는다. `.source`에는 여백을 두지 않는다. `useCellWidths`가 `.source`의 `clientWidth`를 원문 폭으로 재기 때문이다(여백은 `.sheet-body`에). `StatusBar`는 판이 끝나면 Esc 안내를 숨긴다(`showsPauseKey={!finished}`).
+
+- 진행자 (2026-12-10): 결과의 자리는 #14(결과 화면을 결과 창으로)에서 글 틀 아래가 아니라 연습 화면 위의 결과 창(모달)으로 바뀌었다. 두 칸의 내용과 규칙은 이 이슈 그대로다. spec "결과 화면"과 [14-result-modal.md](14-result-modal.md)를 본다.
