@@ -39,7 +39,7 @@ export function TextList({
 }) {
   return (
     <>
-      <button type="button" className="text-random" onClick={onRandom}>
+      <button type="button" className="text-random" data-drawer-row onClick={onRandom}>
         아무 글이나 시작
       </button>
       <ul className="text-cards">
@@ -73,6 +73,7 @@ function TextCard({
     <button
       type="button"
       className="text-card"
+      data-drawer-row
       aria-current={current ? 'true' : undefined}
       aria-labelledby={`${id}-title`}
       aria-describedby={`${id}-meta ${id}-preview`}

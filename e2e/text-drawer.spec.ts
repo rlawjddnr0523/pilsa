@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { builtinTexts } from '../src/builtin-texts'
-import { startWithPracticeText } from './practice-text'
+import { practiceText, startWithPracticeText } from './practice-text'
+import { chooseTheme, themeColor } from './theme-value'
 
 test('글 목록 서랍은 오른쪽에서 열려 연습 글 위를 덮고, 연습 글은 제자리에 있다', async ({ page }) => {
   await startWithPracticeText(page)
@@ -89,3 +90,54 @@ test('움직임 줄이기를 켜지 않으면 서랍은 오른쪽에서 밀려 �
   const panel = page.getByRole('dialog', { name: '글 목록' }).locator('.text-drawer')
   await expect(panel).not.toHaveCSS('animation-name', 'none')
 })
+
+test('↓로 목록 끝까지 내려가면 마지막 글 카드가 보이도록 스크롤되고, Enter로 그 글을 시작한다', async ({
+  page,
+}) => {
+  await startWithPracticeText(page)
+  await page.getByRole('button', { name: '글 목록' }).click()
+  const drawer = page.getByRole('dialog', { name: '글 목록' })
+  await expect(drawer.getByRole('tab', { name: '한국어' })).toBeFocused()
+
+  // 탭 줄 → 아무 글이나 시작 → 글 카드들. 끝에서 더 눌러도 멈춘다.
+  for (let i = 0; i < builtinTexts.length + 3; i++) await page.keyboard.press('ArrowDown')
+
+  const last = builtinTexts.at(-1)!
+  const card = drawer.getByRole('button', { name: last.title })
+  await expect(card).toBeFocused()
+  await expect(card).toBeInViewport()
+
+  await page.keyboard.press('Enter')
+
+  await expect(drawer).toHaveCount(0)
+  await expect(page.locator('.source')).toContainText(last.source.slice(0, 10))
+  await expect(page.getByLabel('연습 입력')).toBeFocused()
+})
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`${theme}: 서랍 아래쪽 키 안내는 키캡으로 그려지고, Esc 메뉴 아래 안내와 같은 색과 크기다`, async ({
+    page,
+  }) => {
+    await startWithPracticeText(page)
+    await chooseTheme(page, theme)
+    await page.locator('.source').click()
+    await page.keyboard.type(practiceText[0]!)
+
+    await page.keyboard.press('Escape')
+    const menuGuide = page.locator('.pause-menu-guide')
+    await expect(menuGuide).toBeVisible()
+    const menuColor = await menuGuide.evaluate((el) => getComputedStyle(el).color)
+    const menuSize = await menuGuide.evaluate((el) => getComputedStyle(el).fontSize)
+    await page.keyboard.press('Escape')
+
+    await page.getByRole('button', { name: '글 목록' }).click()
+    const guide = page.getByRole('dialog', { name: '글 목록' }).locator('.text-drawer-guide')
+    await expect(guide).toBeVisible()
+    await expect(guide).toHaveText(/←\s*→ 언어 · ↑\s*↓ 고르기 · Enter 시작/)
+    await expect(guide).toHaveCSS('color', menuColor)
+    await expect(guide).toHaveCSS('color', await themeColor(page, '--muted'))
+    await expect(guide).toHaveCSS('font-size', menuSize)
+    await expect(guide.locator('kbd')).toHaveCount(5)
+    await expect(guide.getByLabel('위')).toHaveText('↑')
+  })
+}

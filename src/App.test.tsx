@@ -13,7 +13,7 @@ afterEach(cleanup)
 const WHOLE_TEXT_TIMEOUT = 20_000
 
 function currentSource(): string {
-  return screen.getByRole('paragraph').textContent ?? ''
+  return within(screen.getByRole('main')).getByRole('paragraph').textContent ?? ''
 }
 
 test('앱이 본문 영역을 그린다', () => {
@@ -69,7 +69,10 @@ test('시작 통로로 고정 원문을 주면 그 글로 바로 판이 시작�
 })
 
 /** 화면에 보이는 원문 줄들. Enter 자리는 ↵로 보인다. */
-const shownLines = () => screen.getAllByRole('paragraph').map((line) => line.textContent)
+const shownLines = () =>
+  within(screen.getByRole('main'))
+    .getAllByRole('paragraph')
+    .map((line) => line.textContent)
 
 test.each(['c', 'java'] as const)(
   '시작 통로로 %s 원문을 주면 줄 모양 그대로 보이고, 파일 끝의 줄바꿈은 넣지 않는다',

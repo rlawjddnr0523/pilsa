@@ -14,7 +14,7 @@ const menuItem = (name: string) => within(menu()!).getByRole('button', { name })
 const drawer = () => screen.queryByRole('dialog', { name: '글 목록' })
 const result = () => screen.queryByRole('region', { name: '결과' })
 const guide = () => screen.queryByText('클릭하거나 아무 키나 눌러 계속')
-const currentSource = () => screen.getByRole('paragraph').textContent
+const currentSource = () => within(screen.getByRole('main')).getByRole('paragraph').textContent
 const selectedItem = () =>
   within(menu()!)
     .getAllByRole('button')
