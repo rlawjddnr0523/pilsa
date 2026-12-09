@@ -244,8 +244,56 @@ test('언어 탭은 화살표 키로 옮겨 다니고, Tab으로는 골라진 �
   expect(document.activeElement).toBe(tab('한국어'))
   fireEvent.keyDown(tab('한국어'), { key: 'ArrowLeft' })
   expect(document.activeElement).toBe(tab('코드'))
-  // 화살표로 옮기기만 해서는 언어가 바뀌지 않는다.
+  // 초점이 옮겨 간 탭이 골라진 탭이 되어, Tab으로는 그 탭 하나에만 간다.
+  expect([tab('한국어'), tab('영어'), tab('코드')].map((t) => t.tabIndex)).toEqual([-1, -1, 0])
+})
+
+test('←→로 언어 탭을 옮기면 그 언어가 골라지고 그 목록이 바로 보인다', () => {
+  render(<App random={() => 0} />)
+  openDrawer()
+  const tab = (name: string) => within(drawer()).getByRole('tab', { name })
+
+  fireEvent.keyDown(tab('한국어'), { key: 'ArrowRight' })
+
+  expect(tab('영어').getAttribute('aria-selected')).toBe('true')
+  expect(document.activeElement).toBe(tab('영어'))
+  expect(cardButton(builtinEnglishTexts[0]!.title)).toBeDefined()
+
+  fireEvent.keyDown(tab('영어'), { key: 'Home' })
   expect(tab('한국어').getAttribute('aria-selected')).toBe('true')
+  expect(cardButton(builtinTexts[0]!.title)).toBeDefined()
+
+  fireEvent.keyDown(tab('한국어'), { key: 'End' })
+  expect(tab('코드').getAttribute('aria-selected')).toBe('true')
+  expect(document.activeElement).toBe(tab('코드'))
+})
+
+test('→→ 뒤 ↓는 C/Java 줄로, 이어서 ↓↓는 코드 글 카드로 간다', () => {
+  render(<App random={() => 0} />)
+  openDrawer()
+
+  press('ArrowRight')
+  press('ArrowRight')
+  press('ArrowDown')
+  expect(document.activeElement).toBe(codeRadio('C'))
+
+  press('ArrowDown')
+  press('ArrowDown')
+  expect(document.activeElement).toBe(cardButton(builtinCTexts[0]!.title))
+})
+
+test('코드 탭으로 옮기면 마지막에 고른 코드 언어의 목록이 보인다', () => {
+  render(<App random={() => 0} />)
+  openDrawer()
+  fireEvent.click(tabNamed('코드'))
+  fireEvent.click(codeRadio('Java'))
+  tabNamed('코드').focus()
+
+  press('ArrowLeft')
+  press('ArrowRight')
+
+  expect(codeRadio('Java').checked).toBe(true)
+  expect(cardButton(builtinJavaTexts[0]!.title)).toBeDefined()
 })
 
 /** 지금 초점이 있는 곳에서 키를 누른다. */

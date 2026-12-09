@@ -22,7 +22,7 @@ const TABS: readonly (readonly [Tab, string])[] = [
 /**
  * 글 목록 서랍 위쪽의 언어 탭(한국어 / 영어 / 코드). 지금 치는 글의 언어가 골라져 있다.
  * 코드 글을 치고 있으면 그 아래에서 코드 언어(C / Java)를 고른다. '코드' 탭을 고르면 lastCodeLanguage가 된다.
- * 탭 사이는 화살표 키로 옮겨 다니고, Enter나 Space로 고른다. Tab으로는 골라진 탭 하나에만 간다.
+ * ←→(Home, End)로 탭을 옮기면 그 탭이 바로 골라진다. 클릭, Enter, Space로도 고른다. Tab으로는 골라진 탭 하나에만 간다.
  * children(아무 글이나 시작과 글 카드 목록)은 코드 언어 선택 아래, 골라진 탭의 내용으로 놓인다.
  */
 export function LanguageSelect({
@@ -55,6 +55,8 @@ export function LanguageSelect({
     }[event.key]
     if (next === undefined) return
     event.preventDefault()
+    // 옮긴 탭을 바로 고른다. 그 언어의 목록이 곧장 보인다(C/Java 선택과 같다).
+    choose(TABS[next]![0])
     tabRefs.current[next]?.focus()
   }
 
