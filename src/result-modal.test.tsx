@@ -152,3 +152,67 @@ test('결과 창은 aria-modal을 붙이지 않는다(위쪽 막대가 쓸 수 �
 
   expect(modal()!.hasAttribute('aria-modal')).toBe(false)
 })
+
+test('결과 창이 떠 있는 동안 숨은 입력란은 보조 기술에 닿지 않고, 다시 시작하면 돌아온다', () => {
+  finish()
+  expect(input().hasAttribute('inert')).toBe(true)
+
+  press('Tab')
+  press('Enter')
+
+  expect(modal()).toBeNull()
+  expect(input().hasAttribute('inert')).toBe(false)
+  expect(document.activeElement).toBe(input())
+})
+
+test('다시 시작한 뒤 바로 칠 수 있다', () => {
+  finish()
+
+  press('Tab')
+  press('Enter')
+  type(Array.from(builtinTexts[0]!.source)[0]!)
+
+  expect(document.querySelectorAll('.char[data-state="correct"]')).toHaveLength(1)
+})
+
+/** 위쪽 막대의 글 목록 버튼으로 서랍을 열고 고르지 않고 Esc로 닫는다. */
+function openFromTopBarAndEscape() {
+  const button = screen.getByRole('button', { name: '글 목록' })
+  fireEvent.click(button)
+  expect(drawer()).not.toBeNull()
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' })
+  expect(drawer()).toBeNull()
+  return button
+}
+
+test('결과 창에서 위쪽 막대의 글 목록 버튼으로 연 서랍을 그냥 닫으면 초점이 그 버튼으로 가고 결과 창은 남는다', () => {
+  finish()
+
+  const button = openFromTopBarAndEscape()
+
+  expect(document.activeElement).toBe(button)
+  expect(modal()).not.toBeNull()
+})
+
+test('위쪽 막대 버튼으로 돌아온 초점에서도 Enter는 다음 글이다', () => {
+  finish()
+  openFromTopBarAndEscape()
+
+  press('Enter')
+
+  expect(modal()).toBeNull()
+  expect(document.activeElement).toBe(input())
+})
+
+test('위쪽 막대 버튼으로 돌아온 초점에서도 Tab 다음 Enter는 처음부터 다시이고 바로 칠 수 있다', () => {
+  finish()
+  openFromTopBarAndEscape()
+
+  press('Tab')
+  press('Enter')
+
+  expect(modal()).toBeNull()
+  expect(document.activeElement).toBe(input())
+  type(Array.from(builtinTexts[0]!.source)[0]!)
+  expect(document.querySelectorAll('.char[data-state="correct"]')).toHaveLength(1)
+})
