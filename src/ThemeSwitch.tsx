@@ -36,6 +36,8 @@ export function ThemeSwitch() {
     <button
       type="button"
       className="theme-switch"
+      // 판의 키 처리(Practice)가 막지 않아 키보드로 누를 수 있는 단추다.
+      data-key-activatable=""
       aria-label={`${other === 'light' ? '밝은' : '어두운'} 테마로 바꾸기`}
       onClick={choose}
     >
