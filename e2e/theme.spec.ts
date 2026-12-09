@@ -1,5 +1,5 @@
 import { startWithPracticeText, startWithText } from './practice-text'
-import { chooseTheme, themeColor } from './theme-value'
+import { chooseTheme } from './theme-value'
 import { expect, test, type CDPSession, type Locator, type Page } from '@playwright/test'
 
 function setComposition(cdp: CDPSession, text: string) {
@@ -205,11 +205,13 @@ for (const theme of ['light', 'dark'] as const) {
       input.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', modifierCapsLock: true, bubbles: true })),
     )
 
-    // 안내는 글 틀 면(--surface) 위에 옅은 틀림 색을 얹은 면이다.
-    const face = over(await themeColor(page, '--incorrect-background'), await themeColor(page, '--surface'))
     const notices = page.locator('.input-notices > *')
     await expect(notices).toHaveCount(2)
     for (const notice of await notices.all()) {
+      // 안내 면은 요소의 계산된 배경이다: 바탕색(rgb) 위에 배경 이미지로 얹은 옅은 틀림 색(rgba)이 있으면 그것을 얹는다.
+      const base = await style(notice, 'background-color')
+      const layer = (await style(notice, 'background-image')).match(/rgba?\([^)]*\)/)?.[0]
+      const face = layer ? over(layer, base) : base
       expect(contrast(await style(notice, 'color'), face)).toBeGreaterThanOrEqual(4.5)
     }
   })
@@ -246,12 +248,19 @@ for (const theme of ['light', 'dark'] as const) {
     for (const target of [
       drawer.getByRole('heading', { name: '글 목록' }),
       drawer.getByRole('tab').first(),
-      drawer.locator('.text-card-title').first(),
-      drawer.locator('.text-card-length').first(),
-      drawer.locator('.text-card-preview').first(),
       drawer.locator('.text-drawer-guide'),
     ]) {
       expect(contrast(await style(target, 'color'), surface)).toBeGreaterThanOrEqual(4.5)
+    }
+    // 글 카드의 글자는 카드 자신의 바탕 위에 있다.
+    const card = drawer.locator('.text-card').first()
+    const cardBackground = await style(card, 'background-color')
+    for (const target of [
+      card.locator('.text-card-title'),
+      card.locator('.text-card-length'),
+      card.locator('.text-card-preview'),
+    ]) {
+      expect(contrast(await style(target, 'color'), cardBackground)).toBeGreaterThanOrEqual(4.5)
     }
   })
 }

@@ -567,6 +567,7 @@ export function Practice({
         className="hidden-input"
         aria-label="연습 입력"
         // 메뉴가 열려 있는 동안 초점은 이 입력란에 있으므로, 골라진 메뉴 항목을 보조 기술이 알 수 있게 가리킨다.
+        aria-controls={menuOpen ? `${menuId}-menu` : undefined}
         aria-activedescendant={menuOpen ? `${menuId}-${menuItems[selected]!.action}` : undefined}
         autoComplete="off"
         autoCorrect="off"
@@ -594,7 +595,7 @@ export function Practice({
           </div>
           {menuOpen && (
             <>
-              <div className="pause-menu" role="group" aria-label="일시정지 메뉴">
+              <div id={`${menuId}-menu`} className="pause-menu" role="group" aria-label="일시정지 메뉴">
                 {menuItems.map(({ action, label }, index) => (
                   <button
                     key={action}

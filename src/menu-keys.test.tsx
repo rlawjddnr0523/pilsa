@@ -518,6 +518,20 @@ describe('Esc 메뉴의 골라진 항목을 보조 기술에 알린다', () => {
     expect(activeDescendant()).toBe('그만두기')
   })
 
+  test('aria-activedescendant가 가리키는 항목은 aria-controls로 묶인 메뉴 안에 있고, 메뉴가 닫히면 묶음도 사라진다', () => {
+    render(<App random={() => 0} />)
+    expect(input().getAttribute('aria-controls')).toBeNull()
+
+    openMenu()
+
+    const controlled = document.getElementById(input().getAttribute('aria-controls')!)
+    expect(controlled).toBe(menu())
+    expect(controlled!.contains(document.getElementById(input().getAttribute('aria-activedescendant')!))).toBe(true)
+
+    key('Enter')
+    expect(input().getAttribute('aria-controls')).toBeNull()
+  })
+
   test('메뉴가 닫히면 aria-activedescendant도 사라진다', () => {
     render(<App random={() => 0} />)
     openMenu()
