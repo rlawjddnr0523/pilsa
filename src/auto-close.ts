@@ -29,9 +29,12 @@ export function autoClosePairs(source: string, language: CodeLanguage): Map<numb
       const from = indexOf[node.from]!
       const last = indexOf[node.to]! - 1
       for (let i = from; i <= last; i++) inside[i] = true
-      // 따옴표로 시작해 같은 따옴표로 끝나면 여는 따옴표가 닫는 따옴표와 짝이다(L"..." 같은 접두는 없다).
-      if (quoted && last > from && QUOTES.has(chars[from]!) && chars[last] === chars[from]) {
-        pairs.set(from, last)
+      // 따옴표로 열고 같은 따옴표로 끝나면 여는 따옴표가 닫는 따옴표와 짝이다.
+      // 여는 따옴표 앞의 접두(Python의 f"..." 같은 것)는 건너뛴다.
+      let open = from
+      while (open < last && !QUOTES.has(chars[open]!)) open++
+      if (quoted && last > open && chars[last] === chars[open]) {
+        pairs.set(open, last)
       }
       return false
     },

@@ -19,15 +19,15 @@ _Avoid_: 기본 글, 샘플
 _Avoid_: 사용자 글, 커스텀 글
 
 **언어**:
-원문이 쓰인 언어. 한국어, 영어, C, Java가 있다.
-_Code_: Language ('ko' | 'en' | 'c' | 'java'), DEFAULT_LANGUAGE (따로 정하지 않은 원문의 언어)
+원문이 쓰인 언어. 한국어, 영어, C, Java, Python이 있다.
+_Code_: Language ('ko' | 'en' | 'c' | 'java' | 'python'), DEFAULT_LANGUAGE (따로 정하지 않은 원문의 언어)
 
 **줄글**:
 언어가 한국어나 영어인 원문.
 _Code_: proseLanguages
 
 **코드 글**:
-언어가 C나 Java인 원문.
+언어가 C, Java, Python인 원문.
 _Code_: CodeLanguage, isCodeLanguage
 
 **문법 색**:
@@ -158,7 +158,7 @@ _Code_: AttemptResult.completed === false
 _Code_: frequentJamo, JamoCount
 
 **자주 틀린 글자**:
-영어와 코드 글 결과에서 같은 언어 결과들의 오타 쌍을 목표 글자별로 센 것. 대문자와 소문자는 다른 글자다. C와 Java는 따로 센다.
+영어와 코드 글 결과에서 같은 언어 결과들의 오타 쌍을 목표 글자별로 센 것. 대문자와 소문자는 다른 글자다. 코드 언어마다 따로 센다.
 _Code_: frequentJamo, JamoCount (자주 틀린 자모와 함께 쓴다), typoPairsIn (한 언어의 결과에서 오타 쌍 모으기)
 
 **WPM**:

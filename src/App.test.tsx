@@ -4,6 +4,7 @@ import { App } from './App'
 import { builtinCTexts } from './builtin-c-texts'
 import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinJavaTexts } from './builtin-java-texts'
+import { builtinPythonTexts } from './builtin-python-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { toJamo, toSyllable } from './hangul'
 
@@ -74,7 +75,7 @@ const shownLines = () =>
     .getAllByRole('paragraph')
     .map((line) => line.textContent)
 
-test.each(['c', 'java'] as const)(
+test.each(['c', 'java', 'python'] as const)(
   '시작 통로로 %s 원문을 주면 줄 모양 그대로 보이고, 파일 끝의 줄바꿈은 넣지 않는다',
   (language) => {
     render(<App testEntry={{ source: 'f() {\r\n    x;\r\n\r\n}\r\n\r\n', language }} />)
@@ -405,7 +406,7 @@ function expectCodeText(text: BuiltinText) {
   expect(shown).toEqual(text.source.split('\n').slice(0, 15))
 }
 
-test('언어 탭은 한국어, 영어, 코드이고, 코드를 골라야 C와 Java 선택이 나온다', () => {
+test('언어 탭은 한국어, 영어, 코드이고, 코드를 골라야 C, Java, Python 선택이 나온다', () => {
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
 
@@ -415,7 +416,7 @@ test('언어 탭은 한국어, 영어, 코드이고, 코드를 골라야 C와 Ja
   fireEvent.click(languageChoice('코드'))
 
   expect(isSelected(languageChoice('코드'))).toBe(true)
-  expect(radiosIn('코드 언어')).toEqual(['C', 'Java'])
+  expect(radiosIn('코드 언어')).toEqual(['C', 'Java', 'Python'])
 })
 
 test('코드를 처음 고르면 C 무작위 글로 판이 시작되고 목록은 열린 채 남는다', () => {
@@ -467,6 +468,7 @@ test('같은 세션에서 코드를 다시 고르면 마지막에 고른 코드 
 test.each([
   ['C', builtinCTexts],
   ['Java', builtinJavaTexts],
+  ['Python', builtinPythonTexts],
 ] as const)('%s 글 목록에는 그 코드 언어의 글만 나온다', (name, texts) => {
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
@@ -525,6 +527,7 @@ test('코드 결과 화면의 Enter를 누른 채 있어도, 다음 글에 반�
 test.each([
   ['C', builtinCTexts],
   ['Java', builtinJavaTexts],
+  ['Python', builtinPythonTexts],
 ] as const)('%s 결과 화면의 Enter는 같은 언어의 다음 무작위 글을 시작한다', (name, texts) => {
   render(<App random={() => 0} />)
   fireEvent.click(screen.getByRole('button', { name: '글 목록' }))
