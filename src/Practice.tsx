@@ -25,6 +25,7 @@ import {
 } from './line-break'
 import './Practice.css'
 import './Result.css'
+import { Cursor } from './Cursor'
 import { useCoarsePointer } from './pointer'
 import { StatusBar } from './StatusBar'
 import { syntaxColors } from './syntax-colors'
@@ -43,6 +44,9 @@ import {
 
 /** 상태 막대와 무입력 일시정지를 확인하는 간격(ms) */
 const TICK_MS = 200
+
+/** 마지막 입력에서 이만큼 지나면 커서가 깜빡이기 시작한다(ms). 상태 막대를 다시 그리는 간격만큼 늦을 수 있다. */
+const CURSOR_BLINK_DELAY_MS = 500
 
 /** 결과 화면에 보여 줄 자주 틀린 자모(영어는 자주 틀린 글자)의 수 */
 const FREQUENT_JAMO_LIMIT = 5
@@ -327,6 +331,9 @@ export function Practice({
     attempt.chars.length === 0 ? 0 : Math.floor((attempt.cursor / attempt.chars.length) * 100)
   // 커서가 있는 줄(다 치면 마지막 줄). 한국어와 영어 글은 이 줄만 크게 그린다.
   const currentLine = attempt.cursor >= source.length ? lines.length - 1 : cursorLine
+  // 커서는 치는 동안 켜 두고, 손을 멈추면(치기 전 포함) 깜빡인다. 판이 끝나면 깜빡이지 않는다.
+  const cursorBlinking =
+    !finished && (timer.lastInputAt === null || now - timer.lastInputAt >= CURSOR_BLINK_DELAY_MS)
   const shown = visibleLines(
     currentLine,
     lines.length,
@@ -595,6 +602,11 @@ export function Practice({
                 </p>
               )
             })}
+            <Cursor
+              sourceRef={sourceRef}
+              afterComposing={attempt.composingText !== ''}
+              blinking={cursorBlinking}
+            />
           </div>
         </div>
         <div

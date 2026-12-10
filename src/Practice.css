@@ -31,7 +31,9 @@
   padding: 1.25rem 1rem 0.75rem;
 }
 
+/* 커서 막대(.cursor)는 이 영역의 왼쪽 위를 기준으로 자리를 잡는다. */
 .source {
+  position: relative;
   margin: 0;
   font-family: var(--font-mono);
   font-size: 1.5rem;
@@ -200,10 +202,6 @@
 
 .char[data-composing='incorrect'] {
   text-decoration-color: var(--incorrect);
-}
-
-.char[data-cursor] {
-  box-shadow: inset 2px 0 0 var(--cursor);
 }
 
 /* 화면에서 보이지 않지만 포커스와 OS 입력기 조합은 받는다. */

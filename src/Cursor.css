@@ -1,0 +1,35 @@
+/*
+ * 원문 위에 따로 띄운 커서 막대. 자리(transform)와 높이는 Cursor가 지금 칠 글자를 재서 정한다.
+ * 같은 줄 안에서는 0.1초 동안 미끄러지고, 움직이는 중에 다음 자리가 정해지면 지금 자리에서 이어 간다.
+ */
+.cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 2px;
+  background: var(--cursor);
+  pointer-events: none;
+  transition: transform 0.1s ease-in-out;
+}
+
+/* 손을 멈추면 깜빡인다. 켜진 채로 시작해 반 박자씩 켜고 끈다. */
+.cursor[data-blink] {
+  animation: cursor-blink 1s step-end infinite;
+}
+
+@keyframes cursor-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* 움직임 줄이기: 미끄러지지 않고 바로 옮기며, 깜빡이지 않는다. */
+@media (prefers-reduced-motion: reduce) {
+  .cursor {
+    transition: none;
+  }
+
+  .cursor[data-blink] {
+    animation: none;
+  }
+}
