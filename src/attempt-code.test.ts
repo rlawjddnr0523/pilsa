@@ -239,7 +239,7 @@ describe('오타 쌍', () => {
 })
 
 describe('한/영 불일치와 Caps Lock 안내', () => {
-  test.each(['c', 'java'] as const)('%s: 첫 입력이 한글이면 무시하고 안내만 띄운다', (language) => {
+  test.each(['c', 'java', 'python'] as const)('%s: 첫 입력이 한글이면 무시하고 안내만 띄운다', (language) => {
     const state = play('{\n}', [{ type: 'compose', text: 'ㅁ' }], language)
 
     expect(state.scriptMismatch).toBe(true)
@@ -257,7 +257,7 @@ describe('한/영 불일치와 Caps Lock 안내', () => {
     )
   })
 
-  test.each(['c', 'java'] as const)('%s: Caps Lock이 켜진 입력은 안내 신호를 낸다', (language) => {
+  test.each(['c', 'java', 'python'] as const)('%s: Caps Lock이 켜진 입력은 안내 신호를 낸다', (language) => {
     const state = play('ab', [{ type: 'confirm', text: 'a', capsLock: true }], language)
 
     expect(state.capsLock).toBe(true)
@@ -285,6 +285,21 @@ describe('자동 닫힘', () => {
 
   test('Java 글도 같다', () => {
     expect(autoClosers(play('g(s, "x");', [confirm('g(s, "')], 'java'))).toEqual([7, 8])
+  })
+
+  test('Python 글도 같다', () => {
+    expect(autoClosers(play('d = {"k": [1]}', [confirm('d = {"')], 'python'))).toEqual([7, 13])
+  })
+
+  test('Python 주석 안에서는 자동 닫힘이 없다', () => {
+    expect(autoClosers(play('# f(x)\nx = 1', [confirm('# f(')], 'python'))).toEqual([])
+  })
+
+  test('Python f-string은 f 뒤의 따옴표가 닫히고, 안의 중괄호는 닫히지 않는다', () => {
+    const source = 'print(f"{a}")'
+
+    expect(autoClosers(play(source, [confirm('print(f"')], 'python'))).toEqual([11, 12])
+    expect(autoClosers(play(source, [confirm('print(f"{')], 'python'))).toEqual([11, 12])
   })
 
   test('<는 자동 닫힘이 없다', () => {
@@ -449,7 +464,7 @@ describe('자동 닫힘', () => {
 })
 
 describe('언어', () => {
-  test('C와 Java만 코드 언어다', () => {
-    expect(languages.filter(isCodeLanguage)).toEqual(['c', 'java'])
+  test('C, Java, Python만 코드 언어다', () => {
+    expect(languages.filter(isCodeLanguage)).toEqual(['c', 'java', 'python'])
   })
 })

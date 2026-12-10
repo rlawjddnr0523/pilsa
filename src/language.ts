@@ -1,5 +1,5 @@
 /** 코드 언어와 화면에 보이는 이름. 코드 언어를 더할 때는 여기에 항목을 더한다. */
-const codeLanguageNames = { c: 'C', java: 'Java' } as const
+const codeLanguageNames = { c: 'C', java: 'Java', python: 'Python' } as const
 
 /** 코드 글의 언어 */
 export type CodeLanguage = keyof typeof codeLanguageNames

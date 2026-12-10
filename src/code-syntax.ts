@@ -2,6 +2,7 @@
 
 import { parser as cppParser } from '@lezer/cpp'
 import { parser as javaParser } from '@lezer/java'
+import { parser as pythonParser } from '@lezer/python'
 import type { CodeLanguage } from './language'
 
 /** 코드 언어 하나의 문법 분석기와, 자동 닫힘에 쓰는 분석 결과의 노드 이름 */
@@ -25,6 +26,11 @@ export const codeSyntax: Readonly<Record<CodeLanguage, CodeSyntax>> = {
     parser: javaParser,
     quoted: ['StringLiteral', 'CharacterLiteral'],
     opaque: ['LineComment', 'BlockComment', 'TextBlock'],
+  },
+  python: {
+    parser: pythonParser,
+    quoted: ['String', 'FormatString'],
+    opaque: ['Comment'],
   },
 }
 

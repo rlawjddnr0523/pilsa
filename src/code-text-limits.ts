@@ -1,4 +1,4 @@
-/** 내장 코드 글(C, Java) 한 편이 지켜야 하는 크기. 한도를 바꿀 때는 여기만 고친다. */
+/** 내장 코드 글 한 편이 지켜야 하는 크기. 한도를 바꿀 때는 여기만 고친다. */
 export const codeTextLimits = {
   minLines: 25,
   maxLines: 60,

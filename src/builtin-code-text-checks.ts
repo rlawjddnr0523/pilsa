@@ -1,4 +1,4 @@
-// 내장 코드 글(C, Java)이 함께 지켜야 하는 규칙의 검사. 테스트 파일에서만 부른다.
+// 내장 코드 글이 함께 지켜야 하는 규칙의 검사. 테스트 파일에서만 부른다.
 // 컴파일 검사는 언어마다 도구가 달라 <목록 이름>.compile.test.ts에 따로 둔다.
 import { expect, test } from 'vitest'
 import { applyInput, resultOf, startAttempt } from './attempt'
@@ -7,13 +7,23 @@ import { builtinTexts, type BuiltinText } from './builtin-texts'
 import { codeTextLimits } from './code-text-limits'
 import { languageNames, type CodeLanguage } from './language'
 
+/** 코드 언어마다 내장 글의 편수 */
+const textCounts: Readonly<Record<CodeLanguage, number>> = { c: 10, java: 10, python: 2 }
+
+/** 코드 언어마다 주석이 있는 줄을 찾는 패턴 */
+const commentLine: Readonly<Record<CodeLanguage, RegExp>> = {
+  c: /\/\/|\/\*/,
+  java: /\/\/|\/\*/,
+  python: /#/,
+}
+
 /** 코드 언어 하나의 내장 글 목록에 대한 테스트를 등록한다. */
 export function testBuiltinCodeTexts(language: CodeLanguage, texts: readonly BuiltinText[]): void {
   const name = languageNames[language]
   const each = texts.map((text) => [text.title, text] as const)
 
-  test(`내장 ${name} 글은 10편이고 모두 언어가 ${name}다`, () => {
-    expect(texts).toHaveLength(10)
+  test(`내장 ${name} 글은 ${textCounts[language]}편이고 모두 언어가 ${name}다`, () => {
+    expect(texts).toHaveLength(textCounts[language])
     expect(texts.every((text) => text.language === language)).toBe(true)
   })
 
@@ -64,7 +74,7 @@ export function testBuiltinCodeTexts(language: CodeLanguage, texts: readonly Bui
   })
 
   test.each(each)('%s: 영어 주석이 몇 줄(1~5줄)만 있다', (_title, text) => {
-    const commented = text.source.split('\n').filter((line) => /\/\/|\/\*/.test(line))
+    const commented = text.source.split('\n').filter((line) => commentLine[language].test(line))
 
     expect(commented.length).toBeGreaterThanOrEqual(1)
     expect(commented.length).toBeLessThanOrEqual(5)

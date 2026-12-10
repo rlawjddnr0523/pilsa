@@ -5,6 +5,7 @@ import './app.css'
 import { builtinCTexts } from './builtin-c-texts'
 import { builtinEnglishTexts } from './builtin-english-texts'
 import { builtinJavaTexts } from './builtin-java-texts'
+import { builtinPythonTexts } from './builtin-python-texts'
 import { builtinTexts, type BuiltinText } from './builtin-texts'
 import {
   DEFAULT_CODE_LANGUAGE,
@@ -26,6 +27,7 @@ import type { TestEntry } from './test-entry'
 const builtinCodeTexts: Readonly<Record<CodeLanguage, readonly BuiltinText[]>> = {
   c: builtinCTexts,
   java: builtinJavaTexts,
+  python: builtinPythonTexts,
 }
 
 /** 모든 언어의 내장 글. 목록과 무작위 선택은 여기서 고른 언어의 글만 쓴다. */
