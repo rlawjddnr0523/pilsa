@@ -1331,3 +1331,79 @@ describe('아이폰 화면 키보드로 치던 낱말이 남은 채 다시 시�
     expect(input.value).toBe('ㅇ')
   })
 })
+
+describe('커서', () => {
+  const cursors = () => Array.from(document.querySelectorAll<HTMLElement>('.source .cursor'))
+  const cursor = () => cursors()[0]!
+  const chars = () => Array.from(document.querySelectorAll<HTMLElement>('.source .char'))
+
+  test('커서 막대는 원문 위에 하나만 있고 보조 기술에는 보이지 않는다', () => {
+    setup()
+
+    expect(cursors()).toHaveLength(1)
+    expect(cursor().getAttribute('aria-hidden')).toBe('true')
+  })
+
+  test('조합 중이면 커서가 조합 중 글자 뒤에 붙고, 지금 칠 글자 표시는 그대로다', () => {
+    const { input } = setup()
+
+    compose(input, '주')
+
+    expect(cursor().dataset.after).toBe('')
+    expect(chars()[0]!.dataset.cursor).toBe('')
+    expect(chars()[0]!.dataset.composing).toBe('neutral')
+  })
+
+  test('조합이 확정되면 커서는 다음 글자 앞에 있다', () => {
+    const { input } = setup()
+    compose(input, '죽')
+
+    fireEvent.compositionEnd(input, { data: '죽' })
+
+    expect(cursor().dataset.after).toBeUndefined()
+    expect(chars()[1]!.dataset.cursor).toBe('')
+  })
+
+  test('영어 글은 조합이 없어 커서가 늘 지금 칠 글자 앞에 있다', () => {
+    const { clock } = manualClock()
+    render(<Practice source="Hi there" language="en" clock={clock} />)
+    const input = screen.getByLabelText<HTMLInputElement>('연습 입력')
+
+    fireEvent.input(input, { target: { value: 'H' }, data: 'H', inputType: 'insertText' })
+
+    expect(cursor().dataset.after).toBeUndefined()
+    expect(chars()[1]!.dataset.cursor).toBe('')
+  })
+
+  test('치기 전에는 깜빡인다', () => {
+    setup()
+
+    expect(cursor().dataset.blink).toBe('')
+  })
+
+  test('치는 동안은 깜빡이지 않고, 손을 멈추고 0.5초가 지나면 깜빡인다', () => {
+    const { type, advance } = setup()
+
+    type('죽')
+    expect(cursor().dataset.blink).toBeUndefined()
+
+    advance(400)
+    expect(cursor().dataset.blink).toBeUndefined()
+
+    advance(100)
+    expect(cursor().dataset.blink).toBe('')
+
+    type('는')
+    expect(cursor().dataset.blink).toBeUndefined()
+  })
+
+  test('판이 끝나면 깜빡이지 않는다', () => {
+    const { input, advance } = setup()
+
+    fireEvent.keyDown(input, { key: 'Escape' })
+    fireEvent.click(screen.getByRole('button', { name: /그만두기/ }))
+    advance(1_000)
+
+    expect(cursor().dataset.blink).toBeUndefined()
+  })
+})
