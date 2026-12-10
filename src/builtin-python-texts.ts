@@ -12,6 +12,21 @@ const copyrightBasis = 'pilsa를 위해 새로 지은 글이라 다른 저작권
  */
 export const builtinPythonTexts: readonly BuiltinText[] = [
   {
+    id: 'python-snack-time',
+    title: 'Snack Time',
+    author,
+    edition,
+    copyrightBasis,
+    language: 'python',
+    source: String.raw`# Say hi and pick a snack.
+name = "pilsa"
+snacks = ["cookie", "candy", "chips"]
+
+print("Hello,", name)
+for snack in snacks:
+    print("I like", snack)`,
+  },
+  {
     id: 'python-shopping-cart',
     title: 'Shopping Cart',
     author,

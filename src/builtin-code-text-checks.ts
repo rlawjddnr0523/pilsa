@@ -8,7 +8,7 @@ import { codeTextLimits } from './code-text-limits'
 import { languageNames, type CodeLanguage } from './language'
 
 /** 코드 언어마다 내장 글의 편수 */
-const textCounts: Readonly<Record<CodeLanguage, number>> = { c: 10, java: 10, python: 2 }
+const textCounts: Readonly<Record<CodeLanguage, number>> = { c: 10, java: 10, python: 3 }
 
 /** 코드 언어마다 주석이 있는 줄을 찾는 패턴 */
 const commentLine: Readonly<Record<CodeLanguage, RegExp>> = {
@@ -46,7 +46,7 @@ export function testBuiltinCodeTexts(language: CodeLanguage, texts: readonly Bui
   test.each(each)('%s: 줄 수가 한도 안이다', (_title, text) => {
     const lines = text.source.split('\n').length
 
-    expect(lines).toBeGreaterThanOrEqual(codeTextLimits.minLines)
+    expect(lines).toBeGreaterThanOrEqual(codeTextLimits.minLines[language])
     expect(lines).toBeLessThanOrEqual(codeTextLimits.maxLines)
   })
 
