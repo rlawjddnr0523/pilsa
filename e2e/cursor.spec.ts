@@ -14,13 +14,24 @@ async function open(page: Page, source = text, lang = 'en') {
 }
 
 /**
- * 입력란에 글자를 넣고 다음 프레임에 커서에서 도는 transform 전환의 수를 센다.
- * 같은 페이지 안에서 넣고 바로 재므로 0.1초 전환이 끝나기 전에 잰다.
+ * 입력란에 글자를 넣고, 지금 칠 글자가 바뀐 바로 뒤에 커서에서 도는 transform 전환의 수를 센다.
+ * 화면이 언제 다시 그려질지는 브라우저마다 다르므로, `data-cursor`가 옮겨 가기를 기다린다.
+ * 커서는 같은 그리기 안에서 자리를 옮기므로, 이때 재면 0.1초 전환이 끝나기 전이다.
  */
 function typeAndCountSlides(page: Page, char: string) {
   return page.evaluate(async (char) => {
+    const source = document.querySelector('.source')!
+    const before = source.querySelector('.char[data-cursor]')
+    const moved = new Promise<void>((resolve) => {
+      const observer = new MutationObserver(() => {
+        if (source.querySelector('.char[data-cursor]') === before) return
+        observer.disconnect()
+        resolve()
+      })
+      observer.observe(source, { subtree: true, attributes: true, attributeFilter: ['data-cursor'] })
+    })
     document.execCommand('insertText', false, char)
-    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await moved
     const cursor = document.querySelector('.cursor')!
     return cursor
       .getAnimations()
@@ -28,11 +39,17 @@ function typeAndCountSlides(page: Page, char: string) {
   }, char)
 }
 
-/** 커서 막대와 지금 칠 글자의 화면 위치. 전환이 끝난 뒤에 잰다. */
+/** 커서 막대와 지금 칠 글자의 화면 위치. 미끄러짐이 끝난 뒤에 잰다. 깜빡임은 끝이 없으므로 기다리지 않는다. */
 function spots(page: Page) {
   return page.evaluate(async () => {
     const cursor = document.querySelector<HTMLElement>('.cursor')!
-    await Promise.all(cursor.getAnimations().map((a) => a.finished))
+    await new Promise((resolve) => requestAnimationFrame(resolve))
+    await Promise.all(
+      cursor
+        .getAnimations()
+        .filter((a) => a instanceof CSSTransition)
+        .map((a) => a.finished),
+    )
     const target = document.querySelector('.char[data-cursor]')!.getBoundingClientRect()
     const bar = cursor.getBoundingClientRect()
     return {
