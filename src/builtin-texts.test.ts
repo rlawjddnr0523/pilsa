@@ -29,11 +29,23 @@ test.each(builtinTexts.map((text) => [text.title, text] as const))(
   },
 )
 
-test('내장 글은 10편이다', () => {
-  expect(builtinTexts).toHaveLength(10)
+test('내장 글은 11편이다', () => {
+  expect(builtinTexts).toHaveLength(11)
 })
 
-test.each(builtinTexts.map((text) => [text.title, text] as const))(
+/** 길이 규칙의 예외인 시연용 짧은 글 */
+const SHORT_TEXT_ID = 'snack-time'
+
+test('시연용 짧은 글 간식 시간은 300자 이하다', () => {
+  const text = builtinTexts.find((each) => each.id === SHORT_TEXT_ID)
+
+  expect(text).toBeDefined()
+  expect(Array.from(text!.source).length).toBeLessThanOrEqual(300)
+})
+
+test.each(
+  builtinTexts.filter((text) => text.id !== SHORT_TEXT_ID).map((text) => [text.title, text] as const),
+)(
   '%s: 원문은 500~1500자다',
   (_title, text) => {
     const length = Array.from(text.source).length
